@@ -32,6 +32,7 @@ Say *"Hey Jarvis, text Mum I'm on my way"* and Jarvis opens the app, finds the c
 - [Features](#features)
 - [Install](#install)
 - [First-time setup](#first-time-setup)
+- [Spanish](#spanish-español)
 - [AI providers](#ai-providers)
 - [How it works](#how-it-works)
 - [Voice speed](#voice-speed)
@@ -60,6 +61,7 @@ Phone assistants can answer questions, but most of them can't use your apps for 
 - **Talk naturally.** Talk over Jarvis to interrupt it, or just say "stop". After it answers, carry on without the wake word ("...and tell her I'll be late"); it remembers the last few exchanges. Say "Hey Jarvis" during a task to stop or redirect it.
 - **One-breath commands.** "Hey Jarvis, turn on the flashlight" works without waiting for a prompt. If you pause after "Hey Jarvis", it asks "Yes?".
 - **Offline speech recognition** with a streaming Zipformer model. Quiet voices, like someone across the room, are boosted automatically. Google's recognizer is used only if you skip that download.
+- **English, Spanish and Hindi/Hinglish.** Pick the voice-command language in Settings. Spanish has its own offline recognizer and offline voices; see [Spanish](#spanish-español).
 - **Your choice of voice.** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) runs on the phone with 11 voices (British and American), or stream a cloud voice from **OpenAI**, **ElevenLabs**, **Fish Audio** or any OpenAI-compatible server. If a cloud voice can't be reached, Jarvis falls back to Kokoro or the phone's own voice.
 - **A voice that keeps up with the conversation.** Kokoro starts speaking after the first clause of a reply and makes each next sentence while the current one plays, so there is no silence between them. It measures how fast your phone makes speech and adjusts to it. See [Voice speed](#voice-speed).
 - Jarvis uses the phone's echo cancellation and tells its own voice apart from yours, so it doesn't interrupt itself.
@@ -142,6 +144,30 @@ The walkthrough guides you through each step and ticks it off when it's done. Yo
 <img src="docs/images/model-edit.png" alt="Adding a model" width="200" />
 </div>
 
+## Spanish (español)
+
+Jarvis understands and answers in Spanish. Choose it in **Settings > Assistant > Voice command language > Spanish**, or say *"habla en español"*. The wake word stays **"Hey Jarvis"** and works offline as before.
+
+| Part | What Jarvis does in Spanish |
+|---|---|
+| **Listening** | Offline recognition with the Kroko Spanish model (118 MB, optional download in the same Settings card). Until it is downloaded, Google's recognizer is used (`es-MX`, or your phone's own Spanish). |
+| **Commands** | Simple commands run without the AI model, as in English: *"abre YouTube"*, *"sube el volumen"*, *"enciende la linterna"*, *"pon un temporizador de 5 minutos"*, *"despiértame a las 7 de la mañana"*, *"llama a José"*, *"qué hora es"*, *"reproduce Bad Bunny en YouTube"*, *"escribe hola, nos vemos"*. Accents don't matter. |
+| **Memory** | *"recuerda que prefiero respuestas cortas"*, *"cuando diga yutub abre YouTube"*, *"olvida mi esposa"*, *"qué recuerdas de mí"*. |
+| **Speaking** | An offline Piper voice (about 21 MB; choose Claude or Ald from Mexico, or Davefx from Spain). Without it, the phone's own Spanish voice is used. Cloud voices work too. |
+| **Replies** | Jarvis's fixed sentences are translated (*"Abrí YouTube."*). Answers from the AI model are requested in Spanish. |
+| **Safety** | Buttons such as *Enviar*, *Llamar*, *Pagar* and *Eliminar* still need your confirmation, and *sí*, *claro* or *dale* confirm. |
+
+The Spanish recognizer and voices come from the sherpa-onnx releases and are downloaded on first use, not shipped in this repository. Licences:
+
+| Model | Used for | Licence |
+|---|---|---|
+| [Kroko Spanish streaming Zipformer](https://huggingface.co/Banafo/Kroko-ASR) | Offline recognition | CC BY-SA (Kroko community models) |
+| [Piper `es_MX-claude-high`](https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_MX/claude/high) | Voice (default) | Apache-2.0 |
+| [Piper `es_MX-ald-medium`](https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_MX/ald/medium) | Voice | Unlicense |
+| [Piper `es_ES-davefx-medium`](https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_ES/davefx/medium) | Voice | CC0 |
+
+Not yet in Spanish: the wake word ("Hey Jarvis" is always English) and the spoken words that control routines ("continue routine", "cancel"). The Kroko licence file in the model repository is empty, so check [the Kroko page](https://huggingface.co/Banafo/Kroko-ASR) for the current terms before redistributing the model.
+
 ## AI providers
 
 | Provider | Default model | Notes |
@@ -156,11 +182,11 @@ Small local models struggle with long, multi-step phone tasks. If results are un
 
 ## Instant commands, memory and AI modes
 
-Simple commands run without the AI model, so they are fast and work offline: "open YouTube", "go back", "scroll down", "volume up", "turn on the flashlight", "pause the music", "set a timer for 5 minutes", "what time is it", "search for pizza near me". Hinglish ("YouTube kholo", "awaaz kam karo") and Devanagari Hindi work too. Anything else goes to the AI as before.
+Simple commands run without the AI model, so they are fast and work offline: "open YouTube", "go back", "scroll down", "volume up", "turn on the flashlight", "pause the music", "set a timer for 5 minutes", "what time is it", "search for pizza near me". Hinglish ("YouTube kholo", "awaaz kam karo"), Devanagari Hindi and Spanish ("abre YouTube", "sube el volumen") work too. Anything else goes to the AI as before.
 
 - **AI mode** (Settings > Assistant): *Auto* uses the on-phone model for short simple questions and cloud models for hard, current-events or Hindi ones; *Online* prefers the cloud; *Offline* never leaves the phone. Say "offline mode" / "online mode" / "automatic mode" to switch.
 - **Memory**: "when I say yt, open YouTube", "remember that I prefer short answers", "forget my wifi name", "what do you remember". Manage everything in Settings > Assistant > Memories. It stays on the phone.
-- **On-phone model**: Offline mode uses the built-in runtime. Install its model and the English recognition and Kokoro assets before going offline. Typed commands and on-screen replies are available when a speech asset is missing. For an optional HTTPS Termux profile in Auto or Online mode, see [docs/INSTALL.md](docs/INSTALL.md) for the one-time Termux setup that lets Jarvis start and restart `llama-server`.
+- **On-phone model**: Offline mode uses the built-in runtime. Install its model and the recognition and voice assets for your language (English, or Spanish) before going offline. Typed commands and on-screen replies are available when a speech asset is missing. For an optional HTTPS Termux profile in Auto or Online mode, see [docs/INSTALL.md](docs/INSTALL.md) for the one-time Termux setup that lets Jarvis start and restart `llama-server`.
 - Design notes and honest limits: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## How it works
@@ -282,12 +308,13 @@ Found a security problem? Please see [SECURITY.md](SECURITY.md).
 
 Ideas we'd love help with:
 
-- [ ] More languages for the wake word, speech recognition and voice
+- [x] Spanish: commands, memory, replies, offline recognition and offline voices. See [Spanish](#spanish-español).
+- [ ] More languages for the wake word, speech recognition and voice (a Spanish wake word, and other languages)
 - [x] Custom wake words. In **Settings → Listening → Wake phrase**, add an English phrase or clear it to restore the default. “Hey Jarvis” and “Jarvis” also work with a custom phrase.
 - [x] 32-bit ARM and x86_64 builds
 - [x] Task history with replay of each step. Open **Home → Task history**, choose a task, and use **Previous** and **Next** to review what happened. The latest 100 saved tasks stay on your phone. You can delete individual entries, clear the history, or turn off recording in Settings.
 - [x] Per-app tips that help the model. Common apps such as WhatsApp, YouTube and Gmail have built-in tips. Add your own in **Settings → About you → Tips for apps**, one per line, e.g. `WhatsApp: the search icon is at the top right`.
-- [x] Translations of the app interface. The app is available in English and Hindi; it follows the phone's language, and on Android 13+ you can choose it per app. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
+- [x] Translations of the app interface. The app is available in English, Hindi and Spanish; it follows the phone's language, and on Android 13+ you can choose it per app. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
 
 ## Contributing
 
@@ -302,7 +329,9 @@ Jarvis is built on these open-source projects and models. Each keeps its own lic
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | On-device wake word, speech recognition and text-to-speech engine | Apache-2.0 |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | The voice | Apache-2.0 |
 | [Zipformer keyword spotter](https://k2-fsa.github.io/sherpa/onnx/kws/index.html) (gigaspeech 3.3M) | "Hey Jarvis" detection | See model page |
-| [Kroko streaming Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | Speech recognition | See model page |
+| [Kroko streaming Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | Speech recognition (English and Spanish) | See model page (community models: CC BY-SA) |
+| [Piper voices](https://github.com/rhasspy/piper) | Spanish voices | Each voice has its own licence; see [Spanish](#spanish-español) |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng) | Pronunciation data inside the voice downloads | GPL-3.0 |
 | [Anthropic Java SDK](https://github.com/anthropics/anthropic-sdk-java) | Claude API | MIT |
 | [OkHttp](https://github.com/square/okhttp) | OpenAI-compatible APIs | Apache-2.0 |
 | [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) | Unpacking model downloads | Apache-2.0 |

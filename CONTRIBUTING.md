@@ -81,9 +81,9 @@ The system prompt and tools live in `agent/PhoneAgent.kt`. The safety rules ther
 
 ### Translating the app
 
-The app's text is in `app/src/main/res/values/strings.xml` (English) and `values-hi/strings.xml` (Hindi). To add a language, copy `values/strings.xml` to `values-<code>/strings.xml` (for example `values-ta` for Tamil) and translate each string. Keep placeholders such as `%1$s` and `%1$d`, and keep `\n` line breaks. Leave "Jarvis", "Hey Jarvis" and example voice commands in English: the wake word and speech recognition only understand English, and spoken replies are English too. Build once: lint fails if any string is missing from your file, and Android 13 and newer then lists the language under *Settings → Apps → Jarvis → Language*.
+The app's text is in `app/src/main/res/values/strings.xml` (English) and `values-hi/strings.xml` (Hindi). To add a language, copy `values/strings.xml` to `values-<code>/strings.xml` (for example `values-ta` for Tamil) and translate each string. Keep placeholders such as `%1$s` and `%1$d`, and keep `\n` line breaks. Leave "Jarvis" and "Hey Jarvis" in English: the wake word only understands English. Example voice commands can be in the language you translate to if Jarvis understands them (English, Hindi and Spanish do); otherwise keep them in English. Build once: lint fails if any string is missing from your file, and Android 13 and newer then lists the language under *Settings → Apps → Jarvis → Language*.
 
-Not translated: what Jarvis says aloud, the status lines it shows while working (they are the same text it speaks), and crash reports.
+Not translated by `strings.xml`: what Jarvis says aloud and the status lines it shows while working (they are the same text). Those sentences are written in English in the code and translated to Spanish in `i18n/Replies.kt`; add a language there the same way. Crash reports stay in English.
 
 ## Commit messages
 
