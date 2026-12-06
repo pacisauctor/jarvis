@@ -99,7 +99,8 @@ object AudioOut {
         }
     }
 
-    private fun resample(x: FloatArray, from: Int): FloatArray {
+    /** [x] recorded at [from] Hz, as the speaker's 24 kHz (linear interpolation). */
+    internal fun resample(x: FloatArray, from: Int): FloatArray {
         val ratio = from.toDouble() / SAMPLE_RATE
         val n = (x.size / ratio).toInt()
         return FloatArray(n) { i ->

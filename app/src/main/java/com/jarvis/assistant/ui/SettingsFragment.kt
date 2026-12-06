@@ -102,7 +102,7 @@ class SettingsFragment : Fragment() {
         }
         // Assistant behaviour: AI mode, voice language, safety and memory switches, on-phone model status.
         runCatching {
-            refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup)
+            refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup, requireActivity())
         }.onFailure { android.util.Log.e("Settings", "could not add the Assistant section", it) }
         return ui.root
     }

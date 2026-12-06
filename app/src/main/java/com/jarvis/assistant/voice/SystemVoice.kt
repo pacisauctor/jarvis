@@ -9,7 +9,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** Android's built-in text-to-speech. Completion callbacks run on the main thread. */
-class SystemVoice(context: Context) : VoiceEngine {
+class SystemVoice(context: Context, private val language: () -> java.util.Locale? = { null }) : VoiceEngine {
     private val main = Handler(Looper.getMainLooper())
     private val pending = ConcurrentHashMap<String, () -> Unit>()
     private var initDone = false
@@ -50,6 +50,8 @@ class SystemVoice(context: Context) : VoiceEngine {
             playbackFailed = false
             if (!initDone) { queued += text to onDone; return@post }
             if (!ready) { playbackFailed = true; onDone(); return@post }
+            // The voice's language follows the voice-command language (Spanish); otherwise the phone's own.
+            language()?.let { wanted -> runCatching { if (tts.language != wanted) tts.language = wanted } }
             val id = UUID.randomUUID().toString()
             pending[id] = onDone
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) finish(id, failed = true)

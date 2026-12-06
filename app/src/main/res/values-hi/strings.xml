@@ -238,4 +238,12 @@
     <string name="steps_load_failed">दर्ज कदम लोड नहीं हो सके।</string>
     <string name="no_steps">इस काम के लिए कोई कदम दर्ज नहीं हुआ।</string>
     <string name="step_of">कदम %1$d / %2$d\n\n%3$s</string>
+    <string name="lang_es">स्पेनिश · ऑफ़लाइन या Google</string>
+    <string name="lang_es_hint">स्पेनिश आदेश समझता है और स्पेनिश में जवाब देता है। डाउनलोड करने के बाद ऑफ़लाइन पहचान इस्तेमाल होती है, वरना Google की आवाज़ पहचान (Google ऐप चाहिए; यह इंटरनेट इस्तेमाल कर सकता है)। जगाने वाला शब्द अब भी \"Hey Jarvis\" है और ऑफ़लाइन काम करता है।</string>
+    <string name="lang_es_credits">स्पेनिश आवाज़ पहचान: Kroko ASR कम्युनिटी मॉडल (CC BY-SA)। स्पेनिश आवाज़ें: Piper आवाज़ें, हर एक अपने लाइसेंस के तहत।</string>
+    <string name="spanish_voice_label">स्पेनिश आवाज़</string>
+    <string name="item_speech_es_title">स्पेनिश आवाज़ पहचान</string>
+    <string name="item_speech_es_sub">आपके स्पेनिश आदेश ऑफ़लाइन समझती है · 118 MB</string>
+    <string name="item_voice_es_title">स्पेनिश आवाज़</string>
+    <string name="item_voice_es_sub">फ़ोन पर चलने वाली प्राकृतिक स्पेनिश आवाज़ · 21 MB</string>
 </resources>

@@ -257,10 +257,18 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /**
+     * "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish);
+     * "es" = Spanish: the offline Spanish recognizer once it is downloaded, otherwise Google's. Replies are spoken in Spanish.
+     */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
-        set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
+        get() = prefs.getString("speech_lang", "en")?.takeIf { it in SPEECH_LANGUAGES } ?: "en"
+        set(v) = prefs.edit().putString("speech_lang", if (v in SPEECH_LANGUAGES) v else "en").apply()
+
+    /** Which Spanish voice speaks, an id from [SPANISH_VOICES]. */
+    var spanishVoice: String
+        get() = prefs.getString("spanish_voice", null)?.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }?.id ?: SPANISH_VOICES.first().id
+        set(v) = prefs.edit().putString("spanish_voice", v).apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
@@ -365,6 +373,22 @@ val CLOUD_VOICES = listOf(
         voiceHint = R.string.custom_voice_voice_hint,
         needsKey = false, editableUrl = true,
     ),
+)
+
+/** The languages Jarvis can listen for: English (offline), Hindi/Hinglish (Google) and Spanish. */
+val SPEECH_LANGUAGES = setOf("en", "hi", "es")
+
+/**
+ * A Piper voice for Spanish, run with sherpa-onnx. [archive] is the release file (int8, about 21 MB) from
+ * https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models, [licence] is the licence of the voice's training data.
+ */
+data class SpanishVoice(val id: String, val name: String, val region: String, val archive: String, val licence: String)
+
+/** The first is the default. Apache-2.0, Unlicense and CC0 voices need no attribution. */
+val SPANISH_VOICES = listOf(
+    SpanishVoice("es_MX-claude-high", "Claude", "México", "vits-piper-es_MX-claude-high-int8", "Apache-2.0"),
+    SpanishVoice("es_MX-ald-medium", "Ald", "México", "vits-piper-es_MX-ald-medium-int8", "Unlicense"),
+    SpanishVoice("es_ES-davefx-medium", "Davefx", "España", "vits-piper-es_ES-davefx-medium-int8", "CC0"),
 )
 
 data class KokoroVoice(val sid: Int, val name: String, val accent: String)

@@ -499,8 +499,13 @@ class FastActionExecutor(
     // ---- Things Jarvis can answer itself ----
 
     private fun ask(kind: QueryKind): Result = when (kind) {
-        QueryKind.TIME -> Result(true, true, "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())}.")
-        QueryKind.DATE -> Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
+        // In Spanish: 24-hour time ("Son las 15:45") and the date with Spanish day and month names ("lunes 5 de diciembre").
+        QueryKind.TIME ->
+            if (spanish) Result(true, true, "It's ${SimpleDateFormat("H:mm", Locale.ROOT).format(Date())}.")
+            else Result(true, true, "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())}.")
+        QueryKind.DATE ->
+            if (spanish) Result(true, true, "Today is ${SimpleDateFormat("EEEE d 'de' MMMM", spanishLocale()).format(Date())}.")
+            else Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
         QueryKind.BATTERY -> {
             val bm = app.getSystemService(BatteryManager::class.java)
             val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -545,12 +550,17 @@ class FastActionExecutor(
 
     private fun setLanguage(lang: String): Result {
         settings.speechLanguage = lang
-        return if (lang == "hi") {
-            Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
-        } else {
-            Result(true, true, "Okay. English with offline recognition.")
+        return when (settings.speechLanguage) {
+            "hi" -> Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
+            "es" -> Result(true, true, "Okay. I'll listen for Spanish and answer in Spanish.")
+            else -> Result(true, true, "Okay. English with offline recognition.")
         }
     }
+
+    private val spanish get() = settings.speechLanguage == "es"
+
+    /** The phone's own Spanish if it has one, otherwise Latin American Spanish (for day and month names). */
+    private fun spanishLocale(): Locale = Locale.getDefault().takeIf { it.language == "es" } ?: Locale("es", "MX")
 
     // ---- Memory ----
 

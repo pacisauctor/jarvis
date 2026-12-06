@@ -39,12 +39,21 @@ object WakeModel {
     fun isInstalled(context: Context) = KEEP_FILES.all { File(dir(context), it).exists() }
 }
 
-/** Offline English speech recognition for commands (Kroko streaming zipformer, ~70 MB). */
+/**
+ * Offline speech recognition for commands (Kroko streaming zipformer): English (~57 MB) or Spanish (~118 MB).
+ * Both archives have the same files, so one recognizer setup serves either. The Kroko community models are CC BY-SA.
+ */
 object SpeechModel {
-    const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2"
+    private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    const val URL = BASE + "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2"
+    const val URL_ES = BASE + "sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06.tar.bz2"
     val KEEP_FILES = setOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
-    fun dir(context: Context) = File(context.filesDir, "asr")
-    fun isInstalled(context: Context) = KEEP_FILES.all { File(dir(context), it).exists() }
+
+    /** The recognizer languages there is a model for ("en" or "es"); anything else uses English. */
+    fun language(lang: String) = if (lang == "es") "es" else "en"
+    fun url(lang: String = "en") = if (language(lang) == "es") URL_ES else URL
+    fun dir(context: Context, lang: String = "en") = File(context.filesDir, if (language(lang) == "es") "asr-es" else "asr")
+    fun isInstalled(context: Context, lang: String = "en") = KEEP_FILES.all { File(dir(context, lang), it).exists() }
 }
 
 /**
@@ -161,8 +170,72 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         onBargeIn = null
     }
 
+    /** The language of the loaded recognizer, "en" or "es" ([SpeechModel.language]). */
+    @Volatile var recognizerLanguage = "en"
+        private set
+
+    /** The recognizer language to use for the voice-command [language]: Spanish only when its model is installed. */
+    fun recognizerFor(language: String): String =
+        if (language == "es" && SpeechModel.isInstalled(context, "es")) "es" else "en"
+
+    private fun newRecognizer(lang: String): OnlineRecognizer {
+        val dir = SpeechModel.dir(context, lang)
+        return OnlineRecognizer(
+            config = OnlineRecognizerConfig(
+                featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
+                modelConfig = OnlineModelConfig(
+                    transducer = OnlineTransducerModelConfig(
+                        encoder = File(dir, "encoder.onnx").absolutePath,
+                        decoder = File(dir, "decoder.onnx").absolutePath,
+                        joiner = File(dir, "joiner.onnx").absolutePath,
+                    ),
+                    tokens = File(dir, "tokens.txt").absolutePath,
+                    numThreads = 2,
+                ),
+                enableEndpoint = true,
+                endpointConfig = EndpointConfig(
+                    rule1 = EndpointRule(false, 2.4f, 0f),
+                    rule2 = EndpointRule(true, 1.2f, 0f),
+                    rule3 = EndpointRule(false, 0f, 20f),
+                ),
+            ),
+        )
+    }
+
+    /**
+     * Switches the recognizer to the one for the voice-command [language] if it isn't loaded yet (for example after the
+     * user changed the language in Settings). The microphone is closed for a moment while the recognizer is swapped, so
+     * nothing is using the old one when it is freed. [done] runs on the main thread.
+     */
+    fun reloadSpeech(language: String, done: () -> Unit = {}) {
+        if (released) return
+        val wanted = recognizerFor(language)
+        if ((wanted == recognizerLanguage && recognizer != null) || !SpeechModel.isInstalled(context, wanted)) { main.post(done); return }
+        Thread {
+            val fresh = try {
+                newRecognizer(wanted)
+            } catch (e: Throwable) {
+                Log.e(TAG, "speech model ($wanted) failed to load", e)
+                null
+            }
+            if (fresh == null || released) {
+                fresh?.release()
+            } else {
+                val wasRunning = running
+                stop()
+                cancelCommand()
+                val old = recognizer
+                recognizer = fresh
+                recognizerLanguage = wanted
+                old?.release()
+                if (wasRunning && !released) start()
+            }
+            main.post(done)
+        }.start()
+    }
+
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
-    fun load(ready: (error: String?) -> Unit) {
+    fun load(language: String = "en", ready: (error: String?) -> Unit) {
         if (released) return
         Thread {
             val errors = mutableListOf<String>()
@@ -192,29 +265,11 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     errors += "The wake word couldn't start. Try downloading it again in Settings."
                 }
             }
-            if (recognizer == null && SpeechModel.isInstalled(context)) {
+            val lang = recognizerFor(language)
+            if (recognizer == null && SpeechModel.isInstalled(context, lang)) {
                 try {
-                    val dir = SpeechModel.dir(context)
-                    recognizer = OnlineRecognizer(
-                        config = OnlineRecognizerConfig(
-                            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-                            modelConfig = OnlineModelConfig(
-                                transducer = OnlineTransducerModelConfig(
-                                    encoder = File(dir, "encoder.onnx").absolutePath,
-                                    decoder = File(dir, "decoder.onnx").absolutePath,
-                                    joiner = File(dir, "joiner.onnx").absolutePath,
-                                ),
-                                tokens = File(dir, "tokens.txt").absolutePath,
-                                numThreads = 2,
-                            ),
-                            enableEndpoint = true,
-                            endpointConfig = EndpointConfig(
-                                rule1 = EndpointRule(false, 2.4f, 0f),
-                                rule2 = EndpointRule(true, 1.2f, 0f),
-                                rule3 = EndpointRule(false, 0f, 20f),
-                            ),
-                        ),
-                    )
+                    recognizer = newRecognizer(lang)
+                    recognizerLanguage = lang
                 } catch (e: Throwable) {
                     Log.e(TAG, "speech model failed to load", e)
                     errors += "Offline speech recognition couldn't start; using Google's instead."

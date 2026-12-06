@@ -1,5 +1,6 @@
 package com.jarvis.assistant.ui
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.view.LayoutInflater
@@ -10,7 +11,9 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.jarvis.assistant.R
+import com.jarvis.assistant.SPANISH_VOICES
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.LocalServerManager
@@ -22,7 +25,7 @@ import com.jarvis.assistant.runtime.EmbeddedRuntime
 /** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
 object AssistantSection {
     /** Adds the card to [parent] and returns a function that refreshes it (called when the page is shown). */
-    fun attach(context: Context, settings: Settings, parent: ViewGroup): () -> Unit {
+    fun attach(context: Context, settings: Settings, parent: ViewGroup, activity: Activity): () -> Unit {
         val view = LayoutInflater.from(context).inflate(R.layout.view_assistant_section, parent, false)
         parent.addView(view)
 
@@ -43,12 +46,31 @@ object AssistantSection {
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
         langChips.addChoice(context.getString(R.string.lang_en), "en")
         langChips.addChoice(context.getString(R.string.lang_hi), "hi")
+        langChips.addChoice(context.getString(R.string.lang_es), "es")
         langChips.select(settings.speechLanguage)
         langHint.setText(langText(settings.speechLanguage))
+
+        // Spanish: the offline recognizer and voice downloads, and which voice speaks.
+        val spanishBox = view.findViewById<View>(R.id.spanishBox)
+        spanishBox.visibility = if (settings.speechLanguage == "es") View.VISIBLE else View.GONE
+        val spanishRows = Setup.bindRows(activity, view.findViewById<ViewGroup>(R.id.spanishRows), listOf(Setup.Item.SPEECH_ES, Setup.Item.VOICE_ES))
+        val spanishChips = view.findViewById<ChipGroup>(R.id.spanishVoiceChips)
+        SPANISH_VOICES.forEach { spanishChips.addChoice("${it.name} · ${it.region}", it.id) }
+        spanishChips.select(settings.spanishVoice)
+        spanishChips.setOnCheckedStateChangeListener { _, _ ->
+            spanishChips.selectedTag?.let {
+                settings.spanishVoice = it
+                spanishRows() // the new voice may not be downloaded yet
+                Kokoro.prerender(context, settings.kokoroSpeaker, settings.voiceSpeed)
+            }
+        }
+
         langChips.setOnCheckedStateChangeListener { _, _ ->
             val lang = langChips.selectedTag ?: "en"
             settings.speechLanguage = lang
             langHint.setText(langText(lang))
+            spanishBox.visibility = if (lang == "es") View.VISIBLE else View.GONE
+            spanishRows()
         }
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
@@ -103,7 +125,11 @@ object AssistantSection {
         })
 
         val status = view.findViewById<TextView>(R.id.localStatus)
-        return { refreshStatus(context, settings, view, status); showRuntime(runtime, runtimeStatus, runtimeButton) }
+        return {
+            refreshStatus(context, settings, view, status)
+            showRuntime(runtime, runtimeStatus, runtimeButton)
+            spanishRows()
+        }
     }
 
     private fun showRuntime(rt: EmbeddedRuntime, text: TextView, button: MaterialButton) {
@@ -151,6 +177,9 @@ object AssistantSection {
         AiMode.OFFLINE -> R.string.mode_offline_hint
     }
 
-    private fun langText(lang: String) =
-        if (lang == "hi") R.string.lang_hi_hint else R.string.lang_en_hint
+    private fun langText(lang: String) = when (lang) {
+        "hi" -> R.string.lang_hi_hint
+        "es" -> R.string.lang_es_hint
+        else -> R.string.lang_en_hint
+    }
 }

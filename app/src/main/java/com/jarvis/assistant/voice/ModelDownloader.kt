@@ -19,10 +19,15 @@ object ModelDownloader {
         prune(WakeModel.dir(context), WakeModel.KEEP_FILES)
     }
 
-    /** Offline speech recognition for commands (57 MB download). */
-    fun downloadSpeech(context: Context, progress: (Int) -> Unit) {
-        download(context, SpeechModel.URL, SpeechModel.dir(context), progress, ::openTarBz2)
-        prune(SpeechModel.dir(context), SpeechModel.KEEP_FILES)
+    /** Offline speech recognition for commands: 57 MB for English, 118 MB for Spanish ([lang] "es"). */
+    fun downloadSpeech(context: Context, progress: (Int) -> Unit, lang: String = "en") {
+        download(context, SpeechModel.url(lang), SpeechModel.dir(context, lang), progress, ::openTarBz2)
+        prune(SpeechModel.dir(context, lang), SpeechModel.KEEP_FILES)
+    }
+
+    /** A Spanish Piper voice (about 21 MB), with the espeak-ng data it needs to pronounce text. */
+    fun downloadSpanishVoice(context: Context, voice: com.jarvis.assistant.SpanishVoice, progress: (Int) -> Unit) {
+        download(context, PiperSpanish.url(voice), PiperSpanish.dir(context, voice), progress, ::openTarBz2)
     }
 
     /** Deletes everything in [dir] except [keep] (sample audio, unused model variants). */

@@ -238,4 +238,12 @@
     <string name="steps_load_failed">Couldn’t load the recorded steps.</string>
     <string name="no_steps">No steps were recorded for this task.</string>
     <string name="step_of">Step %1$d of %2$d\n\n%3$s</string>
+    <string name="lang_es">Spanish · offline or Google</string>
+    <string name="lang_es_hint">Understands Spanish commands and answers in Spanish. Uses offline recognition once you download it, otherwise Google speech recognition (needs the Google app; it may use the internet). The wake word is still \"Hey Jarvis\" and works offline.</string>
+    <string name="lang_es_credits">Spanish speech recognition: Kroko ASR community model (CC BY-SA). Spanish voices: Piper voices, each under its own licence.</string>
+    <string name="spanish_voice_label">Spanish voice</string>
+    <string name="item_speech_es_title">Spanish speech recognition</string>
+    <string name="item_speech_es_sub">Understands Spanish commands offline · 118 MB</string>
+    <string name="item_voice_es_title">Spanish voice</string>
+    <string name="item_voice_es_sub">Natural on-device Spanish voice · 21 MB</string>
 </resources>

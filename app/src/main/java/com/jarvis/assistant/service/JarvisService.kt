@@ -39,6 +39,7 @@ import com.jarvis.assistant.ai.LocalServerManager
 import com.jarvis.assistant.ai.LocalWarmup
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.memory.MemoryStore
+import com.jarvis.assistant.i18n.Replies
 import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
@@ -147,6 +148,8 @@ class JarvisService : Service() {
     private val privacyPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
     private val modeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "ai_mode" && !destroyed) endPrivateWork()
+        // A new voice-command language needs its own recognizer (and voice); swap it while idle.
+        if (key == "speech_lang" && !destroyed) main.post { if (!destroyed && state == State.IDLE) voice.reloadSpeech(settings.speechLanguage) }
     }
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = endPrivateWork()
@@ -229,6 +232,7 @@ class JarvisService : Service() {
             ACTION_RUN -> intent.getStringExtra(EXTRA_TASK)?.let { runTask(it) }
             ACTION_WAKE_SETTINGS -> {
                 voice.customWakePhrase = settings.customWakePhrase
+                if (state == State.IDLE) voice.reloadSpeech(settings.speechLanguage) // a Spanish model may have just been downloaded
                 if (state == State.IDLE && voice.hasWakeWord && settings.wakeWordEnabled) {
                     update("Say \"${settings.wakePromptPhrase}\"")
                 }
@@ -321,8 +325,9 @@ class JarvisService : Service() {
      * talking over Jarvis stops it and becomes the next command; otherwise the microphone is muted
      * so Jarvis never hears itself.
      */
-    private fun say(text: String, interruptible: Boolean = false, then: () -> Unit = {}) {
-        if (locked && text != UNLOCK_PROMPT) { main.post(then); return }
+    private fun say(sentence: String, interruptible: Boolean = false, then: () -> Unit = {}) {
+        if (locked && sentence != UNLOCK_PROMPT) { main.post(then); return }
+        val text = tr(sentence)
         val id = ++speechId
         val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
         if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
@@ -440,10 +445,18 @@ class JarvisService : Service() {
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
     private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
 
-    /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
-    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    /**
+     * Offline recognition, when the loaded recognizer is for the chosen language: English, or Spanish once its model is
+     * downloaded. Hindi/Hinglish (and Spanish before the download) use Google's recognizer.
+     */
+    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage != "hi" && voice.recognizerLanguage == settings.speechLanguage
 
-    private fun googleLanguage(): String? = if (settings.speechLanguage == "hi") "hi-IN" else null
+    private fun googleLanguage(): String? = when (settings.speechLanguage) {
+        "hi" -> "hi-IN"
+        // The phone's own Spanish (es-MX, es-ES, es-US…) when it has one, otherwise Latin American Spanish.
+        "es" -> java.util.Locale.getDefault().takeIf { it.language == "es" }?.toLanguageTag() ?: "es-MX"
+        else -> null
+    }
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
@@ -1037,9 +1050,10 @@ class JarvisService : Service() {
     private fun resumeListening() {
         if (destroyed || !settings.switchedOn || state != State.IDLE) return
         voice.echoCancellation = settings.interruptByTalking
-        voice.load { error ->
+        voice.load(settings.speechLanguage) { error ->
             if (destroyed || state != State.IDLE) return@load
             voice.wakeEnabled = settings.wakeWordEnabled
+            voice.reloadSpeech(settings.speechLanguage) // e.g. the Spanish recognizer was downloaded after the English one loaded
             when {
                 error != null -> update(error)
                 !settings.wakeWordEnabled -> { voice.stop(); update("Ready. Tap the mic to talk.") }
@@ -1124,10 +1138,13 @@ class JarvisService : Service() {
         }
     }
 
+    /** [sentence] in the voice-command language: Spanish sentences are translated here, just before they are spoken or shown. */
+    private fun tr(sentence: String) = Replies.translate(sentence, settings.speechLanguage)
+
     private fun update(message: String) {
-        val text = if (locked) "Unlock to view Jarvis" else message
+        val text = tr(if (locked) "Unlock to view Jarvis" else message)
         status = text
-        if (state == State.WORKING && !text.startsWith("Working on:")) island { it.status(text) }
+        if (state == State.WORKING && !message.startsWith("Working on:")) island { it.status(text) }
         phase = when (state) {
             State.IDLE -> Phase.IDLE
             State.LISTENING_COMMAND -> Phase.LISTENING

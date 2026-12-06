@@ -20,7 +20,14 @@ interface VoiceEngine {
 class Speaker(context: Context, private val offlineOnly: Boolean = false) {
     private val app = context.applicationContext
     private val settings = Settings(app)
-    private val system by lazy { SystemVoice(app) }
+    private val system by lazy { SystemVoice(app) { spokenLocale() } }
+
+    /** Spanish when the voice-command language is Spanish (the phone's own Spanish if it has one), else null: keep the phone's voice language. */
+    private fun spokenLocale(): java.util.Locale? {
+        if (settings.speechLanguage != "es") return null
+        val phone = java.util.Locale.getDefault()
+        return if (phone.language == "es") phone else java.util.Locale("es", "MX")
+    }
     private val cloud by lazy { CloudVoice() }
     private var usedSystem = false
     private var speakingWithSystem = false
@@ -34,7 +41,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
 
     val usingKokoro get() = settings.voiceEngine == "kokoro" && kokoroReady
 
-    private val kokoroReady get() = Kokoro.isInstalled(app) && !Kokoro.failed
+    private val kokoroReady get() = Kokoro.ready(app)
 
     /** The cloud voice's settings, or null if a cloud voice isn't selected or has no key yet. */
     private fun cloudConfig() = CLOUD_VOICES.firstOrNull { it.id == settings.voiceEngine }?.let { preset ->

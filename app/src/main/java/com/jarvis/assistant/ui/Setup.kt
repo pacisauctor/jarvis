@@ -24,12 +24,17 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.R
+import com.jarvis.assistant.SPANISH_VOICES
+import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.databinding.ItemCheckBinding
+import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.voice.ModelDownloader
+import com.jarvis.assistant.voice.PiperSpanish
 import com.jarvis.assistant.voice.SpeechModel
 import com.jarvis.assistant.voice.WakeModel
+import java.io.File
 
 /** The things Jarvis needs before it can work, shared by onboarding, home and settings. */
 object Setup {
@@ -47,6 +52,8 @@ object Setup {
         WAKE_WORD(R.drawable.ic_wave, R.string.item_wake_title, R.string.item_wake_sub, R.string.download, false),
         SPEECH(R.drawable.ic_mic, R.string.item_speech_title, R.string.item_speech_sub, R.string.download, false),
         VOICE(R.drawable.ic_voice, R.string.item_voice_title, R.string.item_voice_sub, R.string.download, false),
+        SPEECH_ES(R.drawable.ic_mic, R.string.item_speech_es_title, R.string.item_speech_es_sub, R.string.download, false),
+        VOICE_ES(R.drawable.ic_voice, R.string.item_voice_es_title, R.string.item_voice_es_sub, R.string.download, false),
     }
 
     val PERMISSIONS: Array<String> = buildList {
@@ -60,7 +67,11 @@ object Setup {
         Item.BACKGROUND -> context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         Item.WAKE_WORD -> WakeModel.isInstalled(context)
         Item.SPEECH -> SpeechModel.isInstalled(context)
-        Item.VOICE -> Kokoro.isInstalled(context)
+        // The English Kokoro voice, whatever the voice-command language is (Kokoro.isInstalled follows the language).
+        Item.VOICE -> File(Kokoro.modelDir(context), "voices.bin").exists() && File(Kokoro.modelDir(context), "model.int8.onnx").exists()
+        Item.SPEECH_ES -> SpeechModel.isInstalled(context, "es")
+        Item.VOICE_ES -> Settings(context).spanishVoice.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }
+            ?.let { PiperSpanish.isInstalled(context, it) } ?: false
     }
 
     fun remaining(context: Context) = Item.entries.filter { !isDone(context, it) }
@@ -88,7 +99,7 @@ object Setup {
                     Toast.makeText(activity, R.string.toast_battery, Toast.LENGTH_LONG).show()
                 }
             }
-            Item.WAKE_WORD, Item.SPEECH, Item.VOICE -> Downloads.start(activity.applicationContext, item)
+            Item.WAKE_WORD, Item.SPEECH, Item.VOICE, Item.SPEECH_ES, Item.VOICE_ES -> Downloads.start(activity.applicationContext, item)
         }
     }
 
@@ -151,15 +162,24 @@ object Downloads {
                 when (item) {
                     Setup.Item.VOICE -> ModelDownloader.downloadKokoro(context, report)
                     Setup.Item.SPEECH -> ModelDownloader.downloadSpeech(context, report)
+                    Setup.Item.SPEECH_ES -> ModelDownloader.downloadSpeech(context, report, "es")
+                    Setup.Item.VOICE_ES -> {
+                        val id = Settings(context).spanishVoice
+                        ModelDownloader.downloadSpanishVoice(context, SPANISH_VOICES.first { it.id == id }, report)
+                    }
                     else -> ModelDownloader.downloadWakeWord(context, report)
                 }
                 null
             } catch (e: Throwable) {
                 context.getString(R.string.download_failed, e.message ?: e.javaClass.simpleName)
             }
-            if (error == null && item == Setup.Item.VOICE) {
-                val settings = com.jarvis.assistant.Settings(context)
+            if (error == null && (item == Setup.Item.VOICE || item == Setup.Item.VOICE_ES)) {
+                val settings = Settings(context)
                 Kokoro.prerender(context, settings.kokoroSpeaker, settings.voiceSpeed)
+            }
+            // A running Jarvis picks up a new recognizer right away.
+            if (error == null && item == Setup.Item.SPEECH_ES && JarvisService.running) {
+                context.startService(Intent(context, JarvisService::class.java).setAction(JarvisService.ACTION_WAKE_SETTINGS))
             }
             main.post {
                 progress.remove(item)

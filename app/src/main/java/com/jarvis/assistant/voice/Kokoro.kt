@@ -5,6 +5,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.jarvis.assistant.SPANISH_VOICES
+import com.jarvis.assistant.Settings
+import com.jarvis.assistant.SpanishVoice
+import com.jarvis.assistant.i18n.Replies
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
@@ -42,8 +46,43 @@ object Kokoro {
     ) + com.jarvis.assistant.persona.Persona.ALL_GREETINGS + com.jarvis.assistant.persona.Persona.ACKNOWLEDGEMENTS
 
     fun modelDir(context: Context) = File(context.filesDir, "kokoro")
-    fun isInstalled(context: Context) =
-        File(modelDir(context), "voices.bin").exists() && File(modelDir(context), "model.int8.onnx").exists()
+
+    /** The Spanish voice to speak with when the voice-command language is Spanish, otherwise null (English Kokoro). */
+    private fun spanishVoice(context: Context): SpanishVoice? {
+        val settings = Settings(context)
+        if (settings.speechLanguage != "es") return null
+        return SPANISH_VOICES.firstOrNull { it.id == settings.spanishVoice } ?: SPANISH_VOICES.first()
+    }
+
+    /** Which voice is in use: "en" (Kokoro) or "es:<voice id>". The engine, its failures and the stored phrases are kept per voice. */
+    private fun voiceKey(context: Context) = spanishVoice(context)?.let { "es:${it.id}" } ?: "en"
+
+    /** Whether the voice for the current language is downloaded. */
+    fun isInstalled(context: Context): Boolean {
+        spanishVoice(context)?.let { return PiperSpanish.isInstalled(context, it) }
+        return File(modelDir(context), "voices.bin").exists() && File(modelDir(context), "model.int8.onnx").exists()
+    }
+
+    /** Whether the voice for the current language can speak now: downloaded, and it has not failed to load. */
+    fun ready(context: Context): Boolean {
+        syncKey(context)
+        return isInstalled(context) && !failed
+    }
+
+    @Volatile private var activeKey = ""
+
+    /** A change of language or Spanish voice starts afresh: an earlier failure to load a different voice does not count. */
+    private fun syncKey(context: Context) {
+        val key = voiceKey(context)
+        if (key == activeKey) return
+        activeKey = key
+        failed = false
+        lastError = null
+    }
+
+    /** The sentences that are made once and kept on disk: the English ones, and their Spanish versions when speaking Spanish. */
+    private fun stockPhrases(context: Context): List<String> =
+        if (spanishVoice(context) != null) STOCK_PHRASES.map { Replies.translate(it, "es") }.distinct() else STOCK_PHRASES
 
     // Speech is made on one thread and played on another, so the next piece is made while this one plays.
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "kokoro").apply { priority = Thread.MAX_PRIORITY } }
@@ -75,7 +114,7 @@ object Kokoro {
     /** Start loading in the background so the next reply has no delay. Safe to call often. */
     fun warmUp(context: Context) {
         val app = context.applicationContext
-        if (!isInstalled(app) || failed) return
+        if (!ready(app)) return
         worker.execute { engine(app); scheduleUnload() }
     }
 
@@ -134,7 +173,7 @@ object Kokoro {
      */
     fun prepare(context: Context, text: String, speaker: Int, speed: Float) {
         val app = context.applicationContext
-        if (!isInstalled(app) || failed) return
+        if (!ready(app)) return
         val key = key(text, speaker, speed)
         synchronized(prepared) {
             if (key in prepared) return
@@ -167,7 +206,9 @@ object Kokoro {
 
     /** Begins making [text] on the voice thread. [playing] says whether it is being played from the start. */
     private fun start(app: Context, text: String, speaker: Int, speed: Float, playing: Boolean): Speech {
-        val stock = text in STOCK_PHRASES
+        val stock = text in stockPhrases(app)
+        // Spanish voices have one speaker: sid 0 whatever the English voice setting is.
+        val sid = if (spanishVoice(app) != null) 0 else speaker
         val pacer = when {
             stock -> SpeechPacer(this.speed, text.length, text.length) // made whole, as it is kept for next time
             // Speech made ahead on a phone that is comfortably fast has time in hand, so its first piece need not be as short.
@@ -183,12 +224,14 @@ object Kokoro {
                     speech.audio += cached
                 } else {
                     val engine = engine(app) ?: throw IllegalStateException("Kokoro unavailable")
+                    val rate = engine.sampleRate() // Kokoro makes 24 kHz; Piper voices 22.05 kHz
                     val heard = if (stock) ArrayList<FloatArray>() else null
                     val t0 = SystemClock.elapsedRealtime()
                     makePaced(text, pacer, SAMPLE_RATE, out = { speech.audio += it; !speech.cancelled }) { piece, emit ->
-                        engine.generateWithCallback(piece, speaker, speed, ChunkCallback { samples ->
-                            heard?.add(samples)
-                            emit(samples)
+                        engine.generateWithCallback(piece, sid, speed, ChunkCallback { samples ->
+                            val playable = if (rate == SAMPLE_RATE) samples else AudioOut.resample(samples, rate)
+                            heard?.add(playable)
+                            emit(playable)
                         })
                     }
                     if (heard != null && !speech.cancelled) {
@@ -224,11 +267,16 @@ object Kokoro {
         val app = context.applicationContext
         if (!isInstalled(app)) return
         worker.execute {
-            for (phrase in STOCK_PHRASES) {
+            val sid = if (spanishVoice(app) != null) 0 else speaker
+            for (phrase in stockPhrases(app)) {
                 val f = cacheFile(app, phrase, speaker, speed)
                 if (f.exists()) continue
                 val engine = engine(app) ?: return@execute
-                runCatching { writePcm(f, engine.generate(phrase, speaker, speed).samples) }
+                val rate = engine.sampleRate()
+                runCatching {
+                    val samples = engine.generate(phrase, sid, speed).samples
+                    writePcm(f, if (rate == SAMPLE_RATE) samples else AudioOut.resample(samples, rate))
+                }
             }
             scheduleUnload()
         }
@@ -243,15 +291,23 @@ object Kokoro {
         override fun invoke(samples: FloatArray): Int = if (onChunk(samples)) 1 else 0 // 0 = stop generating
     }
 
+    /** The voice [tts] was loaded for (see [voiceKey]). */
+    private var ttsKey = ""
+
     private fun engine(context: Context): OfflineTts? {
-        tts?.let { return it }
+        syncKey(context)
+        val key = voiceKey(context)
+        tts?.let { if (ttsKey == key) return it }
         if (failed) return null
         return try {
+            // Another voice (the language was changed): free the old one first, it is about 200 MB.
+            tts?.release(); tts = null
+            val spanish = spanishVoice(context)
             val dir = modelDir(context)
             val t0 = SystemClock.elapsedRealtime()
             OfflineTts(
                 config = OfflineTtsConfig(
-                    model = OfflineTtsModelConfig(
+                    model = if (spanish != null) PiperSpanish.modelConfig(PiperSpanish.dir(context, spanish), VOICE_THREADS) else OfflineTtsModelConfig(
                         kokoro = OfflineTtsKokoroModelConfig(
                             model = File(dir, "model.int8.onnx").absolutePath,
                             voices = File(dir, "voices.bin").absolutePath,
@@ -264,7 +320,8 @@ object Kokoro {
                 ),
             ).also {
                 tts = it
-                Log.i(TAG, "loaded in ${SystemClock.elapsedRealtime() - t0} ms")
+                ttsKey = key
+                Log.i(TAG, "loaded $key in ${SystemClock.elapsedRealtime() - t0} ms")
             }
         } catch (e: Throwable) { // native errors included: never crash, fall back to the system voice
             Log.e(TAG, "load failed", e)
@@ -291,8 +348,11 @@ object Kokoro {
         }, IDLE_UNLOAD_MS, TimeUnit.MILLISECONDS)
     }
 
-    private fun cacheFile(context: Context, text: String, speaker: Int, speed: Float): File =
-        File(context.cacheDir, "kokoro-phrases/${speaker}_${(speed * 100).toInt()}_${text.hashCode().toUInt()}.pcm")
+    private fun cacheFile(context: Context, text: String, speaker: Int, speed: Float): File {
+        // Kept apart per Spanish voice, so changing the voice never plays another voice's stored phrase.
+        val voice = spanishVoice(context)?.let { "${it.id}_" }.orEmpty()
+        return File(context.cacheDir, "kokoro-phrases/$voice${speaker}_${(speed * 100).toInt()}_${text.hashCode().toUInt()}.pcm")
+    }
 
     private fun writePcm(f: File, samples: FloatArray) {
         f.parentFile?.mkdirs()
