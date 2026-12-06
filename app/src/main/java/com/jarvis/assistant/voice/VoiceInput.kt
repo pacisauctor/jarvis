@@ -710,6 +710,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     when {
                         one.length >= 4 && editDistance(one, "jarvis") <= 1 -> { cut = i + 1; break }
                         two.length >= 5 && editDistance(two, "jarvis") <= 1 -> { cut = i + 2; break } // "jar vis"
+                        // The Spanish recognizer has no "Jarvis" and writes "Harvis", "Harris", "Hardis"…; only
+                        // when more words follow, so a command is never emptied.
+                        i + 1 < words.size && isSpanishJarvis(one) -> { cut = i + 1; break }
                     }
                 }
             }
@@ -718,6 +721,13 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         }
 
         private fun letters(w: String) = w.lowercase().filter { it.isLetter() }
+
+        /** How the Spanish recognizer writes "Jarvis" (measured with Mexican and Spanish voices). */
+        private val SPANISH_JARVIS = setOf("harvis", "harris", "hardis", "harbis", "jarvi", "yarvis", "charvis", "garvis", "ferris", "fedris")
+
+        /** True for a Spanish-recognizer spelling of "Jarvis": a known one, or a 5-7 letter word within two letters of it. */
+        internal fun isSpanishJarvis(word: String): Boolean =
+            word in SPANISH_JARVIS || (word.length in 5..7 && editDistance(word, "jarvis") <= 2)
 
         fun editDistance(a: String, b: String): Int {
             val d = IntArray(b.length + 1) { it }

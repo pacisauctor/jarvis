@@ -499,7 +499,10 @@ class JarvisService : Service() {
             Regex("""\b(open|launch|close|exit|switch to|go to|tap|click|press|scroll|swipe|type|enter|send|text|call|dial|hang up|answer|reject|play|pause|skip|next|previous|turn on|turn off|enable|disable|increase|decrease|raise|lower|volume|brightness|screenshot|lock|unlock|navigate|share|copy|paste|set alarm|set a reminder|set reminder|set timer|change wallpaper)\b"""),
             Regex("""(kholo|khol do|band karo|bhejo|bhej do|call karo|phone karo|lagao|laga do|bajao|chalao|chala do|on karo|off karo|badha do|kam karo|ghata do|screenshot lo|photo lo|record karo|mute karo|unmute karo|silent kar do|alarm laga|reminder laga)""")
         )
-        return patterns.any { it.containsMatchIn(t) }
+        // Spanish, matched without accents ("ábreme" = "abreme"). Without it a Spanish request that is not an instant
+        // command went to the conversation model, which cannot use the phone.
+        val folded = com.jarvis.assistant.router.SpanishCommands.fold(t)
+        return patterns.any { it.containsMatchIn(t) } || SPANISH_PHONE_ACTION.containsMatchIn(folded)
     }
 
     /** Lightweight conversational path: no accessibility, screen observation or phone tools. */
@@ -1182,6 +1185,15 @@ class JarvisService : Service() {
 
     companion object {
         private const val UNLOCK_PROMPT = "Please unlock your phone to continue."
+
+        /** Spanish verbs and words that ask for something to be done on the phone (accent-free, lower case). */
+        internal val SPANISH_PHONE_ACTION = Regex(
+            """\b(abre|abrir|abreme|abrelo|abrela|cierra|cerrar|llama|llamar|llamale|marca|marcale|manda|mandale|mandar|envia|enviale|""" +
+                """enviar|escribe|escribele|escribir|responde|respondele|contesta|contestale|pon|ponme|poner|reproduce|reproducir|""" +
+                """pausa|sube|subele|baja|bajale|activa|activar|desactiva|desactivar|enciende|encender|apaga|apagar|prende|""" +
+                """toca|tocar|pulsa|presiona|desplazate|busca|buscar|buscame|entra|ve a|comparte|compartir|copia|pega|silencia|""" +
+                """bloquea|desbloquea|captura|temporizador|alarma|recordatorio|volumen|brillo|whatsapp|mensaje)\b""",
+        )
         private const val TAG = "JarvisService"
         private const val CHANNEL = "jarvis"
         private const val NOTIFICATION_ID = 1

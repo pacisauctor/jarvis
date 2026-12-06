@@ -19,9 +19,9 @@ data class AppMatch(
 object AppMatcher {
     /** Spoken names -> package names, in priority order. Only installed packages are ever used. */
     private val BUILT_IN: List<Pair<List<String>, List<String>>> = listOf(
-        listOf("youtube", "you tube", "yutub", "utube", "youtub") to listOf("com.google.android.youtube"),
+        listOf("youtube", "you tube", "yutub", "utube", "youtub", "yutu", "youtuber", "yo tuve", "yutube") to listOf("com.google.android.youtube"),
         listOf("youtube music", "yt music") to listOf("com.google.android.apps.youtube.music"),
-        listOf("whatsapp", "whats app", "watsapp", "whatsap", "whatsup", "vhatsapp") to listOf("com.whatsapp"),
+        listOf("whatsapp", "whats app", "watsapp", "whatsap", "whatsup", "vhatsapp", "wasap", "guasap", "güasap", "uasap", "uatsap", "wassap", "guatsap", "wats", "what s", "whats", "whatsapp messenger") to listOf("com.whatsapp"),
         listOf("whatsapp business") to listOf("com.whatsapp.w4b"),
         listOf("instagram", "insta", "insta gram") to listOf("com.instagram.android"),
         listOf("facebook", "fb", "face book") to listOf("com.facebook.katana"),
