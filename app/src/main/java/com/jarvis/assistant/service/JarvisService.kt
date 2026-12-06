@@ -547,7 +547,9 @@ class JarvisService : Service() {
                 // Notes the user asked Jarvis to keep go in the message, not the system prompt, so the system prompt stays cacheable.
                 if (locked || isStale(id)) return AgentResult(false, UNLOCK_PROMPT)
                 val memory = aiRouter.memoryContext(task, profile)
-                val message = if (memory.isEmpty()) task else "$memory\n\n$task"
+                val asked = if (memory.isEmpty()) task else "$memory\n\n$task"
+                // The system prompt stays the same (it is cached); the language request goes with the message.
+                val message = if (settings.speechLanguage == "es") "$asked\n\n(Reply in Spanish, in one or two short spoken sentences.)" else asked
 
                 val session = Llm.newSession(config, CHAT_PROMPT, emptyList())
 
@@ -1202,7 +1204,7 @@ class JarvisService : Service() {
         private const val TRIM_RUNNING_CRITICAL = 15 // ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
         private const val CHAT_PROMPT = "You are Jarvis, a helpful Android phone assistant. " +
-            "Reply naturally and concisely in the user's language, including Hindi or Hinglish. " +
+            "Reply naturally and concisely in the user's language, including Hindi, Hinglish or Spanish. " +
             "You are in conversation mode and cannot operate the phone in this mode. " +
             "Never claim you performed a phone action."
 

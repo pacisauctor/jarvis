@@ -244,6 +244,7 @@ class PhoneAgent(
         val memory = gate.memoryContext(task, profile)
         return buildString {
             append("Current date/time: $now.\n")
+            if (settings.speechLanguage == "es") append(SPANISH_NOTE).append('\n')
             if (notes.isNotEmpty()) append("User notes:\n$notes\n")
             if (memory.isNotEmpty()) append(memory).append('\n')
             append('\n')
@@ -274,6 +275,10 @@ class PhoneAgent(
 
     companion object {
         private const val TAG = "PhoneAgent"
+
+        /** Added to the request (not the system prompt, which stays identical so it can be cached) when the user speaks Spanish. */
+        const val SPANISH_NOTE = "The user speaks Spanish. Say everything you speak or write to them in Spanish: ask_user " +
+            "questions and the finish summary. The phone's own screen may be in any language; use its labels as they appear."
         private const val COMPACT_ELEMENTS = 80
         private const val COMPACT_SCREEN_CHARS = 4500
 

@@ -10,7 +10,7 @@ object FastCommandRouter {
     private const val MAX_WORDS = 12
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
-    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
+    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english|spanish)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
 
     private val BACK = Regex("""^(?:go |press |navigate |take me )?back(?: button| karo| kar do| jao| chalo| ja)?$|^(?:peeche|piche|wapas|vapas)(?: jao| ja| chalo| karo| kar do)?$""")
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
@@ -85,9 +85,20 @@ object FastCommandRouter {
     private val OPEN_B = Regex("""^(.+?)(?: app| application)? (?:kholo|khol do|khol de|kholna|khol dena|chalao|chala do|chalu karo|chalu kar do|open karo|open kar do|launch karo|start karo|dikhao|dikha do)$""")
     private val OPEN_BLOCKED = setOf("it", "this", "that", "something", "anything", "a", "an", "one", "up")
 
-    /** Returns the command if [raw] is a complete simple command, otherwise null. */
+    /**
+     * Returns the command if [raw] is a complete simple command, otherwise null. English, Hinglish and Devanagari are
+     * parsed directly. A Spanish command is rewritten to its English form ([SpanishCommands]) and parsed the same way.
+     */
     fun parse(raw: String): FastCommand? {
         val t = Lexicon.clean(raw)
+        if (t.isEmpty()) return null
+        parseCleaned(raw, t)?.let { return it }
+        SpanishCommands.typeText(raw)?.let { return it }
+        val english = SpanishCommands.toEnglish(t) ?: return null
+        return parseCleaned(english, Lexicon.clean(english))
+    }
+
+    private fun parseCleaned(raw: String, t: String): FastCommand? {
         if (t.isEmpty()) return null
         GuideTopic.parse(t)?.let { return it }
         val words = t.split(' ')
@@ -135,7 +146,7 @@ object FastCommandRouter {
     private fun language(t: String, words: List<String>): FastCommand? {
         val m = LANG.matchEntire(t) ?: return null
         if (words.size == 1) return null
-        return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
+        return FastCommand.SetLanguage(when (m.groupValues[1]) { "english" -> "en"; "spanish" -> "es"; else -> "hi" })
     }
 
     private fun press(t: String): FastCommand? = when {

@@ -71,9 +71,20 @@ object RoutePolicy {
         "hota", "hoti", "sakte", "sakta", "chahiye",
     )
 
+    /** Common Spanish words that are not English words, so a couple of them mean the text is Spanish. */
+    private val SPANISH = setOf(
+        "que", "qué", "como", "cómo", "donde", "dónde", "cuando", "cuándo", "para", "pero", "una", "unos", "unas", "los", "las", "del",
+        "esta", "está", "esto", "eso", "hola", "dime", "puedes", "quiero", "necesito", "cual", "cuál", "cuanto", "cuánto", "gracias",
+        "tengo", "tiene", "hay", "con", "sin", "muy", "también", "porque", "por", "mi", "tu", "su", "cuéntame", "cuentame", "explícame", "explicame",
+    )
+
+    /** Whether [t] (lower case) looks like Spanish. */
+    private fun looksSpanish(t: String, words: List<String>): Boolean =
+        t.any { it in "áéíóúñ¿¡" } || words.count { it.trim(',', '.', '?', '!', '¿', '¡') in SPANISH } >= 2
+
     /**
      * Short, simple English chat can be answered by the small local model. Anything that needs current facts, real
-     * reasoning, or Hindi/Hinglish goes to a stronger cloud model when the internet is available.
+     * reasoning, or Hindi/Hinglish/Spanish goes to a stronger cloud model when the internet is available.
      */
     fun preferLocalForChat(text: String): Boolean {
         val t = text.lowercase().trim()
@@ -83,6 +94,7 @@ object RoutePolicy {
         if (words.size > 14) return false
         if (CURRENT_INFO.containsMatchIn(t) || COMPLEX.containsMatchIn(t)) return false
         if (words.count { it.trim(',', '.', '?', '!') in HINGLISH } >= 2) return false
+        if (looksSpanish(t, words)) return false
         return true
     }
 

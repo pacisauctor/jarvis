@@ -6,7 +6,7 @@ package com.jarvis.assistant.router
  */
 object MemoryIntentParser {
     private val OPT = RegexOption.IGNORE_CASE
-    private val GREETING = Regex("""^(?:(?:hey|ok|okay)\s+)?jarvis[,.]?\s+""", OPT)
+    private val GREETING = Regex("""^(?:(?:hey|ok|okay|oye|hola)\s+)?jarvis[,.]?\s+""", OPT)
 
     private val TEACH_WHEN = Regex(
         """^(?:when|if|whenever) i (?:say|said|tell you|ask for|call)\s+["“']?(.+?)["”']?,?\s+(?:then\s+|you should\s+|please\s+)?""" +
@@ -45,6 +45,10 @@ object MemoryIntentParser {
     fun parse(raw: String): MemoryIntent? {
         val s = raw.trim().replace(GREETING, "").trim()
         if (s.isEmpty()) return null
+        return parseEnglish(s) ?: parseSpanish(s)
+    }
+
+    private fun parseEnglish(s: String): MemoryIntent? {
         teach(s)?.let { return it }
         FORGET.matchEntire(s)?.groupValues?.get(1)?.let { return forget(it) }
         FORGET_HI.matchEntire(s)?.groupValues?.get(1)?.let { return forget(it) }
@@ -78,5 +82,49 @@ object MemoryIntentParser {
     private fun forget(what: String): MemoryIntent? {
         val w = what.trim().trimEnd('.', '!', ' ')
         return if (w.length < 3 || w.lowercase() in FORGET_VAGUE) null else MemoryIntent.Forget(w)
+    }
+
+    // ---- Spanish ----
+
+    private val ES_PHRASE = Regex("""^(?:cuando|si)(?: yo)? (?:digo|diga) ["“']?(.+?)["”']?,? (?:quiero decir|me refiero a|mi intencion es|significa)\s+["“']?(.+?)["”']?[.!]?$""")
+    private val ES_TEACH_WHEN = Regex(
+        """^(?:cuando|si|siempre que)(?: yo)? (?:diga|digo|te diga|te pida|pida) ["“']?(.+?)["”']?,? (?:entonces |tu |tú )?""" +
+            """(?:abre|abrir|lanza|inicia)(?: la| el)?(?: app| aplicacion)? ["“']?(.+?)["”']?(?: app| aplicacion)?[.!]?$""",
+    )
+    private val ES_MEANS_A = Regex("""^["“']?(.+?)["”']? (?:significa|quiere decir|se refiere a|es otro nombre de) (?:la |el )?(?:app|aplicacion) (?:de )?["“']?(.+?)["”']?[.!]?$""")
+    private val ES_MEANS_B = Regex("""^["“']?(.+?)["”']? (?:significa|quiere decir|se refiere a|es otro nombre de) (?:la |el )?["“']?(.+?)["”']? (?:app|aplicacion)[.!]?$""")
+    private val ES_REMEMBER = Regex("""^(?:por favor )?(?:recuerda|recuerdame|acuerdate|toma nota|anota|ten en cuenta|no olvides|no te olvides)(?: que)?[,:]? (.+)$""")
+    private val ES_FORGET = Regex("""^(?:por favor )?(?:olvida|olvidate de|borra|elimina|quita)(?: el| la| los| las)?(?: recuerdo| recuerdos| nota| memoria)?(?: sobre| de| acerca de| que)? (.+)$""")
+    private val ES_LIST = Regex(
+        """^(?:que (?:recuerdas|sabes de mi|te acuerdas)|que recuerdas de mi|muestrame (?:mis |tus )?recuerdos|lista (?:de )?(?:mis )?recuerdos|que cosas recuerdas|que sabes sobre mi)[?.!]?$""",
+    )
+    private val ES_STYLE_TOPIC = Regex("""\b(corto|cortos|corta|cortas|breve|breves|conciso|concisa|detallado|detallada|detalladas|largo|largas|formal|casual|simple|simples|una linea|ingles|espanol|hindi|hinglish)\b""")
+    private val ES_STYLE_CUE = Regex("""\b(prefiero|quiero|respuestas?|responde|contesta|habla|hablame|me gusta|gustaria)\b""")
+
+    /** The same memory commands in Spanish. Matched without accents; what is saved keeps the user's own words. */
+    private fun parseSpanish(s: String): MemoryIntent? {
+        val orig = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).trim().trim('¿', '¡', ' ')
+        val f = SpanishCommands.fold(orig).lowercase()
+        fun part(m: MatchResult, i: Int) = m.groups[i]?.let { orig.substring(it.range.first, it.range.last + 1) }.orEmpty().trim()
+
+        ES_PHRASE.matchEntire(f)?.let { m ->
+            val phrase = clean(part(m, 1)); val meaning = clean(part(m, 2))
+            if (phrase.isNotEmpty() && meaning.isNotEmpty() && phrase.split(' ').size <= 4 && meaning.split(' ').size <= 6) {
+                return MemoryIntent.TeachPhrase(phrase, meaning)
+            }
+        }
+        (ES_TEACH_WHEN.matchEntire(f) ?: ES_MEANS_A.matchEntire(f) ?: ES_MEANS_B.matchEntire(f))?.let { m ->
+            val phrase = clean(part(m, 1)); val target = clean(part(m, 2))
+            if (phrase.isEmpty() || target.isEmpty() || phrase.split(' ').size > 4 || target.split(' ').size > 4) return null
+            return MemoryIntent.TeachApp(phrase, target)
+        }
+        ES_FORGET.matchEntire(f)?.let { m -> return forget(part(m, 1)) }
+        if (ES_LIST.matches(f)) return MemoryIntent.ListAll
+        val m = ES_REMEMBER.matchEntire(f) ?: return null
+        val text = part(m, 1).replace(Regex("\\s+"), " ").trimEnd('.', '!', ' ')
+        if (text.length < 3 || SpanishCommands.fold(text).lowercase() in setOf("eso", "esto", "esa", "me", "que")) return null
+        val folded = SpanishCommands.fold(text).lowercase()
+        val style = ES_STYLE_TOPIC.containsMatchIn(folded) && ES_STYLE_CUE.containsMatchIn(folded)
+        return MemoryIntent.Remember(text.take(MAX_FACT), style)
     }
 }

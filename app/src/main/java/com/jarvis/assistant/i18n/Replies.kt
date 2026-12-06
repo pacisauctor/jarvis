@@ -173,6 +173,14 @@ object Replies {
         "Typed text." to "Texto escrito.",
         "Scroll unavailable." to "No se puede desplazar.",
         "Choose the control on your phone." to "Elige el control en tu teléfono.",
+        // what the phone agent is doing, shown while it works
+        "Typing…" to "Escribiendo…",
+        "Asking you a question…" to "Haciéndote una pregunta…",
+        "Looking at the screen…" to "Mirando la pantalla…",
+        "Tap…" to "Tocando…",
+        "Scroll…" to "Desplazando…",
+        "Press key…" to "Pulsando una tecla…",
+        "Wait…" to "Esperando…",
     )
 
     private val RULES: List<Pair<Regex, (MatchResult) -> String>> = listOf(
@@ -187,6 +195,7 @@ object Replies {
         r("""I couldn't reach any of your AI models\. (.+)""") { "No pude conectar con ninguno de tus modelos de IA. ${it[1]}" },
         r("""Downloading the on-device model\.?…? ?(.*)""") { "Descargando el modelo integrado. ${it[1]}".trim() },
         // apps
+        r("""Opening (.+)…""") { "Abriendo ${it[1]}…" },
         r("""Opened (.+?)(?: \(.+\))?\.""") { "Abrí ${it[1]}." },
         r("""I couldn't open (.+)\.""") { "No pude abrir ${it[1]}." },
         r("""I tried to open (.+)\. Turn on phone control in Jarvis so I can open apps reliably\.""") {

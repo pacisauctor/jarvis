@@ -10,9 +10,16 @@ object Lexicon {
     private const val DEVANAGARI_DIGITS = "०१२३४५६७८९"
     private val AM_PM = Regex("""\b([ap])\.\s?m\b\.?""")
     private val PUNCTUATION = Regex("""[^\p{L}\p{M}\p{N}:+\s]""")
-    private val LEADING_PHRASES = listOf("can you", "could you", "would you", "will you", "can u")
-    private val LEADING = setOf("hey", "hi", "ok", "okay", "jarvis", "please", "plz", "pls", "kindly", "zara", "jara", "mujhe")
-    private val TRAILING = setOf("please", "plz", "pls", "na", "yaar", "jaldi", "now", "abhi")
+    private val LEADING_PHRASES = listOf(
+        "can you", "could you", "would you", "will you", "can u",
+        // Spanish
+        "por favor", "me puedes", "me podrias", "me podrías", "quiero que", "necesito que",
+    )
+    private val LEADING = setOf(
+        "hey", "hi", "ok", "okay", "jarvis", "please", "plz", "pls", "kindly", "zara", "jara", "mujhe",
+        "oye", "hola", "porfa", "puedes", "podrias", "podrías", "podria", "podría", "dale",
+    )
+    private val TRAILING = setOf("please", "plz", "pls", "na", "yaar", "jaldi", "now", "abhi", "porfa", "gracias", "ahorita")
 
     /** Devanagari spellings are matched without nukta, so keys and input go through [devKey]. */
     private fun devKey(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace("\u093C", "")
@@ -62,7 +69,9 @@ object Lexicon {
         }
         t = AM_PM.replace(t) { "${it.groupValues[1]}m" }
         t = PUNCTUATION.replace(t, " ")
-        return t.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { WORDS[it] ?: it }
+        val joined = t.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { WORDS[it] ?: it }
+        // The steps above decompose accents (so Devanagari can be matched); put them back together, so "José" stays one name.
+        return Normalizer.normalize(joined, Normalizer.Form.NFC)
     }
 
     /** [normalize] plus politeness words dropped from the start and end ("hey jarvis, can you open youtube please"). */
@@ -80,7 +89,13 @@ object Lexicon {
                 changed = true
             }
         }
-        while (words.isNotEmpty() && words.last() in TRAILING) words.removeAt(words.lastIndex)
+        while (words.isNotEmpty()) {
+            when {
+                words.last() in TRAILING -> words.removeAt(words.lastIndex)
+                words.size > 2 && words[words.size - 2] == "por" && words.last() == "favor" -> { words.removeAt(words.lastIndex); words.removeAt(words.lastIndex) }
+                else -> break
+            }
+        }
         return words.joinToString(" ")
     }
 
