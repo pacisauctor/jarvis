@@ -14,6 +14,7 @@ object PiperSpanish {
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"
 
     fun url(voice: SpanishVoice) = BASE + voice.archive + ".tar.bz2"
+    fun archive(voice: SpanishVoice) = ModelArchive(url(voice), voice.sha256, voice.size)
 
     fun dir(context: Context, voice: SpanishVoice) = File(context.filesDir, "piper-es/${voice.id}")
 

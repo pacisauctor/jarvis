@@ -842,7 +842,7 @@ class JarvisService : Service() {
                             main.post { deliver(task, id, AgentResult(false, UNLOCK_PROMPT), false, "instant") }
                             return@execute
                         }
-                        fastActions.handleMemory(memoryIntent).also {
+                        fastActions.handleMemory(memoryIntent) { question -> hostFor(id).ask(question) }.also {
                             if (memoryIntent is MemoryIntent.TeachPhrase) runCatching { phraseMap = memoryStore.phraseCorrections() }
                         }
                     } else {

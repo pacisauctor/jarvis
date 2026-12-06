@@ -27,7 +27,8 @@ object ScreenReader {
             ?: return ScreenSnapshot("No active application window.", elements, null)
         val root = window.root ?: return ScreenSnapshot("Window unavailable.", elements, null)
         val foreground = root.packageName?.toString()
-        if (foreground == null || foreground == service.packageName || containsSensitiveContent(root)) {
+        if (foreground == null || foreground == service.packageName || PrivateScreens.isPrivateApp(foreground) ||
+            containsSensitiveContent(root)) {
             return ScreenSnapshot("This window is private.", elements, null)
         }
 
@@ -86,7 +87,8 @@ object ScreenReader {
         }
     }
 
-    private fun String.clean() = replace('\n', ' ').trim().let { if (it.length > MAX_TEXT) it.take(MAX_TEXT) + "…" else it }
+    // Masked before it is cut, so a number split by the cut is still masked.
+    private fun String.clean() = PrivateScreens.mask(replace('\n', ' ').trim()).let { if (it.length > MAX_TEXT) it.take(MAX_TEXT) + "…" else it }
 
     private fun sensitive(node: AccessibilityNodeInfo): Boolean {
         val type = node.inputType

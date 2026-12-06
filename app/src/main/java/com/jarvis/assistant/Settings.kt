@@ -382,13 +382,20 @@ val SPEECH_LANGUAGES = setOf("en", "hi", "es")
  * A Piper voice for Spanish, run with sherpa-onnx. [archive] is the release file (int8, about 21 MB) from
  * https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models, [licence] is the licence of the voice's training data.
  */
-data class SpanishVoice(val id: String, val name: String, val region: String, val archive: String, val licence: String)
+data class SpanishVoice(
+    val id: String, val name: String, val region: String, val archive: String, val licence: String,
+    /** SHA-256 and size of the archive; a download that differs is not installed. */
+    val sha256: String, val size: Long,
+)
 
 /** The first is the default. Apache-2.0, Unlicense and CC0 voices need no attribution. */
 val SPANISH_VOICES = listOf(
-    SpanishVoice("es_MX-claude-high", "Claude", "México", "vits-piper-es_MX-claude-high-int8", "Apache-2.0"),
-    SpanishVoice("es_MX-ald-medium", "Ald", "México", "vits-piper-es_MX-ald-medium-int8", "Unlicense"),
-    SpanishVoice("es_ES-davefx-medium", "Davefx", "España", "vits-piper-es_ES-davefx-medium-int8", "CC0"),
+    SpanishVoice("es_MX-claude-high", "Claude", "México", "vits-piper-es_MX-claude-high-int8", "Apache-2.0",
+        "0f9fc9c07d2e17bdc0f5f33a657addae92085da85704cb86a861e59d32f3bbfa", 21_216_685),
+    SpanishVoice("es_MX-ald-medium", "Ald", "México", "vits-piper-es_MX-ald-medium-int8", "Unlicense",
+        "447e82d080719409db08e54a4b6eec2e4b6ba850b98dcaf09d3fc67bf30ff692", 21_283_187),
+    SpanishVoice("es_ES-davefx-medium", "Davefx", "España", "vits-piper-es_ES-davefx-medium-int8", "CC0",
+        "8bb8ac1cefb727caec9bd9c6c3185c673c8b42c53bd29bb25d5a7715dac37125", 21_171_632),
 )
 
 data class KokoroVoice(val sid: Int, val name: String, val accent: String)

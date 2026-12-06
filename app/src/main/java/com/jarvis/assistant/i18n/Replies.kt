@@ -187,6 +187,14 @@ object Replies {
         "Typed text." to "Texto escrito.",
         "Scroll unavailable." to "No se puede desplazar.",
         "Choose the control on your phone." to "Elige el control en tu teléfono.",
+        // teaching app names
+        "Okay, I didn't save it." to "De acuerdo, no lo guardé.",
+        "I can only save app names when I can ask you to confirm." to "Solo puedo guardar nombres de apps cuando puedo pedirte que lo confirmes.",
+        // downloads
+        "The download is damaged or was changed (checksum mismatch); it was not installed." to
+            "La descarga está dañada o fue modificada (no coincide la suma de verificación); no se instaló.",
+        "The download has the wrong size; it was not installed." to "La descarga no tiene el tamaño esperado; no se instaló.",
+        "The download is larger than expected; it was not installed." to "La descarga es más grande de lo esperado; no se instaló.",
         // what the phone agent is doing, shown while it works
         "Typing…" to "Escribiendo…",
         "Asking you a question…" to "Haciéndote una pregunta…",
@@ -273,6 +281,10 @@ object Replies {
         // memory
         r("""Got it\. When I hear "(.+)", I'll understand "(.+)"\.""") { "Entendido. Cuando oiga \"${it[1]}\", entenderé \"${it[2]}\"." },
         r("""Got it\. When you say '(.+)', I will open '(.+)'\.""") { "Entendido. Cuando digas \"${it[1]}\", abriré \"${it[2]}\"." },
+        r("""Got it\. When you say "(.+)", I'll open (.+)\.""") { "Entendido. Cuando digas \"${it[1]}\", abriré ${it[2]}." },
+        r("""Save "(.+)" to open (.+)\?""") { "¿Guardo que \"${it[1]}\" abra ${it[2]}?" },
+        r(""""(.+)" is already the name of (.+), so I didn't change it\.""") { "\"${it[1]}\" ya es el nombre de ${it[2]}, así que no lo cambié." },
+        r("""(.+) matches (.+)\. Please say the full app name\.""") { "${it[1]} coincide con ${it[2].replace(" and ", " y ")}. Di el nombre completo de la app." },
         r("""Okay, I forgot (\d+) (?:thing|things)\.""") {
             val n = it[1].toInt()
             "De acuerdo, olvidé $n ${plural(n, "cosa", "cosas")}."

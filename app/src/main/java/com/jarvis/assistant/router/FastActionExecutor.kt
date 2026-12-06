@@ -565,10 +565,10 @@ class FastActionExecutor(
     // ---- Memory ----
 
     /** Carries out a memory request. Only called for sentences the user spoke. */
-    fun handleMemory(intent: MemoryIntent): Result {
+    fun handleMemory(intent: MemoryIntent, asker: ((String) -> String?)? = null): Result {
         val store = memory() ?: return Result(true, false, "My memory isn't available right now.")
         return when (intent) {
-            is MemoryIntent.TeachApp -> teach(store, intent)
+            is MemoryIntent.TeachApp -> teach(store, intent, asker)
             is MemoryIntent.TeachPhrase -> {
                 if (SensitiveFilter.isSensitive(intent.phrase) || SensitiveFilter.isSensitive(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
                 else {
@@ -596,7 +596,7 @@ class FastActionExecutor(
         }
     }
 
-    private fun teach(store: MemoryStore, t: MemoryIntent.TeachApp): Result {
+    private fun teach(store: MemoryStore, t: MemoryIntent.TeachApp, asker: ((String) -> String?)?): Result {
         val apps = installedApps()
         val target = AppMatcher.match(t.target, apps)
         val entry = target.app
@@ -607,9 +607,20 @@ class FastActionExecutor(
                 Result(true, false, "I couldn't find an app called ${t.target}, so I didn't save that.")
             }
         }
+        // A phrase that is already another app's name would never be used (the real app wins), so say so instead.
+        AppMatcher.exactApp(t.phrase, apps)?.let { named ->
+            if (named.packageName != entry.packageName) {
+                return Result(true, false, "\"${t.phrase}\" is already the name of ${named.label}, so I didn't change it.")
+            }
+        }
         val already = AppMatcher.match(t.phrase, apps) { runCatching { store.appAlias(it) }.getOrNull() }.app
         if (already?.packageName == entry.packageName) {
             return Result(true, true, "I already understand \"${t.phrase}\" as ${entry.label}.")
+        }
+        // Anyone near the phone can say "when I say X open Y", so a new app name is only saved after a clear yes.
+        val asked = asker ?: return Result(true, false, "I can only save app names when I can ask you to confirm.")
+        if (!SensitiveActions.isYes(asked("Save \"${t.phrase}\" to open ${entry.label}?"))) {
+            return Result(true, true, "Okay, I didn't save it.")
         }
         store.addAlias(t.phrase, entry.packageName, entry.label)
         return Result(true, true, "Got it. When you say \"${t.phrase}\", I'll open ${entry.label}.")

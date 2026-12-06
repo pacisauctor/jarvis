@@ -27,6 +27,7 @@ import java.io.File
 /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
 object WakeModel {
     const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
+    val ARCHIVE = ModelArchive(URL, "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a", 17_626_723)
     const val ENCODER = "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val DECODER = "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val JOINER = "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
@@ -52,6 +53,9 @@ object SpeechModel {
     /** The recognizer languages there is a model for ("en" or "es"); anything else uses English. */
     fun language(lang: String) = if (lang == "es") "es" else "en"
     fun url(lang: String = "en") = if (language(lang) == "es") URL_ES else URL
+    fun archive(lang: String = "en") =
+        if (language(lang) == "es") ModelArchive(URL_ES, "31b2230a95d23290b308b393da930015a4b2105cb3abb9367aed35f7fcf29cf1", 124_394_665)
+        else ModelArchive(URL, "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834", 57_267_600)
     fun dir(context: Context, lang: String = "en") = File(context.filesDir, if (language(lang) == "es") "asr-es" else "asr")
     fun isInstalled(context: Context, lang: String = "en") = KEEP_FILES.all { File(dir(context, lang), it).exists() }
 }

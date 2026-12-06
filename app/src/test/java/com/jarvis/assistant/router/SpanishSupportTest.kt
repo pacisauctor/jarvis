@@ -52,8 +52,18 @@ class SpanishSupportTest {
     }
 
     @Test fun spanishYesConfirms() {
-        for (a in listOf("sí", "Sí.", "claro", "dale", "de acuerdo", "adelante", "envíalo", "hazlo", "¡sí!", "Por supuesto")) assertTrue(a, SensitiveActions.isYes(a))
+        for (a in listOf("sí", "Sí.", "claro", "de acuerdo", "adelante", "envíalo", "hazlo", "¡sí!", "Por supuesto", "sí, llama")) assertTrue(a, SensitiveActions.isYes(a))
         for (a in listOf("no", "no lo envíes", "sí no espera", "tal vez", "mejor no", "")) assertFalse(a, SensitiveActions.isYes(a))
+        // Short words that are common in other sentences, or in background audio, never confirm.
+        for (a in listOf("si", "va", "sale", "vale", "dale", "sip", "órale")) assertFalse(a, SensitiveActions.isYes(a))
+    }
+
+    @Test fun onlyNonFinishingSpanishButtonsAreTappedForTheUser() {
+        assertTrue(SensitiveActions.canNavigate("Buscar", false))
+        assertTrue(SensitiveActions.canNavigate("Atrás", false))
+        assertTrue(SensitiveActions.canNavigate("Página siguiente", false))
+        // "Siguiente" and "Continuar" are the step buttons of payment and sign-up forms: the person taps them.
+        for (label in listOf("Siguiente", "Anterior", "Continuar", "Inicio")) assertFalse(label, SensitiveActions.canNavigate(label, false))
     }
 
     @Test fun spanishStopWords() {

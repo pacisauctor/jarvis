@@ -65,12 +65,25 @@ object AppMatcher {
     private fun norm(label: String): String =
         label.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
+    /** The installed app whose name is exactly [query] (ignoring case, spaces and punctuation), if there is one. */
+    fun exactApp(query: String, installed: List<AppEntry>): AppEntry? {
+        val q = cleanQuery(query)
+        if (q.isEmpty()) return null
+        val qc = q.replace(" ", "")
+        return installed.singleOrNull { norm(it.label).let { l -> l == q || l.replace(" ", "") == qc } }
+    }
+
     fun match(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
         val q = cleanQuery(query)
         if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
         val byPackage = installed.associateBy { it.packageName }
+        val qc = q.replace(" ", "")
+        val labels = installed.map { it to norm(it.label) }
+        val exact = pick(labels.filter { (_, l) -> l == q || l.replace(" ", "") == qc }, "exact")
 
-        learned(q)?.let { pkg -> byPackage[pkg]?.let { return AppMatch(it, how = "learned") } }
+        // What the user taught Jarvis comes first, except over the exact name of an installed app: a taught phrase
+        // can never turn "open <my bank's app>" into a different app.
+        if (exact == null) learned(q)?.let { pkg -> byPackage[pkg]?.let { return AppMatch(it, how = "learned") } }
 
         var missing: String? = null
         for ((names, packages) in BUILT_IN) {
@@ -80,9 +93,7 @@ object AppMatcher {
             }
         }
 
-        val qc = q.replace(" ", "")
-        val labels = installed.map { it to norm(it.label) }
-        pick(labels.filter { (_, l) -> l == q || l.replace(" ", "") == qc }, "exact")?.let { return it }
+        exact?.let { return it }
         if (qc.length >= 3) {
             pick(labels.filter { (_, l) -> l.startsWith(q) }, "prefix")?.let { return it }
         }

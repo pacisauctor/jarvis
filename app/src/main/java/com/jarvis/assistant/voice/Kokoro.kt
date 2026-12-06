@@ -20,6 +20,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
+/** Where the Kokoro voice is downloaded from, and what the archive must be. Kept apart from [Kokoro], which needs Android. */
+object KokoroModel {
+    const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2"
+    val ARCHIVE = ModelArchive(URL, "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd", 103_248_205)
+}
+
 /**
  * Kokoro-82M neural voice, run on the phone with sherpa-onnx. Kept light:
  * - one engine for the whole app (service and settings preview share it);
@@ -37,7 +43,7 @@ object Kokoro {
     const val SAMPLE_RATE = 24000
     // Kept for 10 minutes so a conversation never pays the reload; freed at once if Android reports memory pressure.
     private const val IDLE_UNLOAD_MS = 600_000L
-    const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2"
+    const val MODEL_URL = KokoroModel.URL
     val STOCK_PHRASES = listOf(
         "Yes?", "On it.", "Please unlock your phone and I'll get started.",
         // short replies to the most common instant commands, ready before they are needed
