@@ -14,12 +14,26 @@ object Replies {
         if (lang != "es") return text
         val t = text.trim()
         if (t.isEmpty()) return text
+        whole(t)?.let { return it }
+        // Several sentences said together ("Good evening, sir. It's 17:50."): translate each, if any of them can be.
+        val parts = t.split(SENTENCE_BREAK)
+        if (parts.size > 1) {
+            val translated = parts.map { whole(it) }
+            if (translated.any { it != null }) return parts.indices.joinToString(" ") { translated[it] ?: parts[it] }
+        }
+        return text
+    }
+
+    private val SENTENCE_BREAK = Regex("(?<=[.!?])\\s+")
+
+    /** [t] as one known sentence, or null. */
+    private fun whole(t: String): String? {
         EXACT[t]?.let { return it }
         for ((regex, make) in RULES) {
             val m = regex.matchEntire(t) ?: continue
             return make(m)
         }
-        return text
+        return null
     }
 
     /** True if [text] has a Spanish version here. */

@@ -56,6 +56,14 @@ class RepliesTest {
         assertEquals("Trabajando en: abre YouTube", es("Working on: abre YouTube"))
     }
 
+    @Test fun severalSentencesAreTranslatedOneByOne() {
+        // The first reply of the day carries the greeting in front of the answer.
+        assertEquals("Buenas noches, señor. Son las 17:50.", es("Good evening, sir. It's 17:50."))
+        assertEquals("Buenos días, señor. Abrí YouTube.", es("Good morning, sir. Opened YouTube."))
+        // A sentence that is not known stays as it is; the known one next to it is still translated.
+        assertEquals("Hola, ¿qué tal? Listo.", es("Hola, ¿qué tal? Done."))
+    }
+
     @Test fun anythingElseIsReturnedAsItIs() {
         assertEquals("Hola, ¿en qué te ayudo?", es("Hola, ¿en qué te ayudo?"))
         assertEquals("A sentence nobody wrote a translation for.", es("A sentence nobody wrote a translation for."))
