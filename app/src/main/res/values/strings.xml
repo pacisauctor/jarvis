@@ -246,4 +246,8 @@
     <string name="item_speech_es_sub">Understands Spanish commands offline · 118 MB</string>
     <string name="item_voice_es_title">Spanish voice</string>
     <string name="item_voice_es_sub">Natural on-device Spanish voice · 21 MB</string>
+    <string name="ob_lang_en">English</string>
+    <string name="ob_lang_es">Español</string>
+    <string name="ob_dl_body_es">Three downloads that run entirely on your phone: the \"Hey Jarvis\" listener, Spanish speech recognition for your commands, and a natural Spanish voice. Use Wi-Fi if you can. You can carry on while they download.</string>
+    <string name="download_all_size">Download all (%1$d MB)</string>
 </resources>

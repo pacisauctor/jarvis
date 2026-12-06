@@ -246,4 +246,8 @@
     <string name="item_speech_es_sub">Entiende tus órdenes en español sin conexión · 118 MB</string>
     <string name="item_voice_es_title">Voz en español</string>
     <string name="item_voice_es_sub">Voz natural en español en el teléfono · 21 MB</string>
+    <string name="ob_lang_en">English</string>
+    <string name="ob_lang_es">Español</string>
+    <string name="ob_dl_body_es">Tres descargas que funcionan por completo en tu teléfono: el detector de \"Hey Jarvis\", el reconocimiento de voz en español para tus órdenes y una voz natural en español. Usa Wi-Fi si puedes. Puedes seguir mientras se descargan.</string>
+    <string name="download_all_size">Descargar todo (%1$d MB)</string>
 </resources>

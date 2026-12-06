@@ -265,6 +265,9 @@ class Settings(context: Context) {
         get() = prefs.getString("speech_lang", "en")?.takeIf { it in SPEECH_LANGUAGES } ?: "en"
         set(v) = prefs.edit().putString("speech_lang", if (v in SPEECH_LANGUAGES) v else "en").apply()
 
+    /** True once a voice-command language was chosen (in setup, Settings or by voice), so a default may not replace it. */
+    val speechLanguageChosen: Boolean get() = prefs.contains("speech_lang")
+
     /** Which Spanish voice speaks, an id from [SPANISH_VOICES]. */
     var spanishVoice: String
         get() = prefs.getString("spanish_voice", null)?.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }?.id ?: SPANISH_VOICES.first().id

@@ -22,7 +22,17 @@ import com.jarvis.assistant.service.JarvisService
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+    /**
+     * What the downloads step installs, for the voice-command language: the English recognizer and Kokoro voice, or the
+     * Spanish ones. The "Hey Jarvis" listener is the same for both. Hindi uses Google's recognizer, so it gets the
+     * English set (the voice still speaks English).
+     */
+    private val DOWNLOADS: List<Setup.Item>
+        get() = if (settings.speechLanguage == "es") listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH_ES, Setup.Item.VOICE_ES)
+        else listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+
+    /** Total download in MB: English as in the README (175), Spanish 17 + 118 + 21 as shown on its rows. */
+    private val downloadMb get() = if (settings.speechLanguage == "es") 156 else 175
 
     private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 
@@ -41,6 +51,8 @@ class OnboardingActivity : AppCompatActivity() {
         setContentView(ui.root)
         ui.root.padForSystemBars()
         settings = Settings(this)
+        // On a phone set to Spanish, setup starts in Spanish: Spanish recognition and voice are what gets downloaded.
+        if (!settings.speechLanguageChosen && java.util.Locale.getDefault().language == "es") settings.speechLanguage = "es"
         step = savedInstanceState?.getString("step")?.let { Step.valueOf(it) } ?: Step.WELCOME
         ui.primaryButton.setOnClickListener { primaryAction() }
         ui.skipButton.setOnClickListener { next() }
@@ -113,8 +125,11 @@ class OnboardingActivity : AppCompatActivity() {
                 when { done -> R.string.continue_; step in attempted -> R.string.continue_anyway; else -> R.string.allow })
             Step.DOWNLOADS -> {
                 val downloading = Downloads.progress.isNotEmpty()
-                show(R.drawable.ic_voice, R.string.ob_dl_title, getString(R.string.ob_dl_body),
-                    when { done || downloading -> R.string.continue_; else -> R.string.download_all })
+                val spanish = settings.speechLanguage == "es"
+                show(R.drawable.ic_voice, R.string.ob_dl_title, getString(if (spanish) R.string.ob_dl_body_es else R.string.ob_dl_body),
+                    if (done || downloading) R.string.continue_ else R.string.download_all)
+                if (!done && !downloading) ui.primaryButton.text = getString(R.string.download_all_size, downloadMb)
+                addLanguageChoice(locked = downloading)
                 refreshDownloads = Setup.bindRows(this, ui.stepExtra, DOWNLOADS).also { it() }
             }
             Step.MODEL -> {
@@ -138,6 +153,35 @@ class OnboardingActivity : AppCompatActivity() {
         ui.stepTitle.setText(title)
         ui.stepBody.text = body
         ui.primaryButton.setText(button)
+    }
+
+    /**
+     * English or Spanish, above the download rows. Choosing one sets the voice-command language and switches the rows
+     * to that language's recognizer and voice. It can't be changed while a download runs.
+     */
+    private fun addLanguageChoice(locked: Boolean) {
+        val pad = (12 * resources.displayMetrics.density).toInt()
+        ui.stepExtra.addView(TextView(this).apply {
+            setText(R.string.voice_command_language)
+            setTextColor(color(R.color.text))
+            textSize = 14f
+        })
+        val chips = com.google.android.material.chip.ChipGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+            setPadding(0, 0, 0, pad)
+        }
+        chips.addChoice(getString(R.string.ob_lang_en), "en")
+        chips.addChoice(getString(R.string.ob_lang_es), "es")
+        chips.select(if (settings.speechLanguage == "es") "es" else "en")
+        for (i in 0 until chips.childCount) chips.getChildAt(i).isEnabled = !locked
+        chips.setOnCheckedStateChangeListener { _, _ ->
+            val lang = chips.selectedTag ?: return@setOnCheckedStateChangeListener
+            if (lang == settings.speechLanguage || (lang == "en" && settings.speechLanguage == "hi")) return@setOnCheckedStateChangeListener
+            settings.speechLanguage = lang
+            ui.root.post { render() }
+        }
+        ui.stepExtra.addView(chips)
     }
 
     private fun addNote(text: String) {
