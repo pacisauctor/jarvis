@@ -1,7 +1,8 @@
 package com.jarvis.assistant.router
 
 /** [activity] is the launcher activity, when known: launching it directly works for apps that have no default launch intent. */
-data class AppEntry(val label: String, val packageName: String, val activity: String? = null)
+/** [userSerial] is set for an app of another profile (work profile, Secure Folder, Dual Messenger); null for the main one. */
+data class AppEntry(val label: String, val packageName: String, val activity: String? = null, val userSerial: Long? = null)
 
 /** [app] is the match. If [ambiguous] is not empty, several installed apps fit equally well and none was chosen. */
 data class AppMatch(
@@ -78,7 +79,8 @@ object AppMatcher {
     fun match(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
         val q = cleanQuery(query)
         if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
-        val byPackage = installed.associateBy { it.packageName }
+        // Well-known and taught names mean the main profile's copy; another profile's copy has its own badged name.
+        val byPackage = installed.filter { it.userSerial == null }.associateBy { it.packageName }
         val qc = q.replace(" ", "")
         val labels = installed.map { it to norm(it.label) }
         val exact = pick(labels.filter { (_, l) -> l == q || l.replace(" ", "") == qc }, "exact")
@@ -109,6 +111,31 @@ object AppMatcher {
             }
         }
         return AppMatch(null, notInstalled = missing)
+    }
+
+    /**
+     * When [match] found nothing: the one installed app whose name is clearly the nearest to [query], to ask "Did you
+     * mean …?" about. A mis-heard name ("guatsa", "espotifai") is usually a few letters off; anything farther than about
+     * a third of the name, a tie, or a long phrase ("chat de juliana") gives null, so Jarvis doesn't ask about nonsense.
+     */
+    fun closest(query: String, installed: List<AppEntry>): AppEntry? {
+        val q = cleanQuery(query)
+        if (q.split(' ').size > 3) return null
+        val qc = q.replace(" ", "")
+        if (qc.length < 3) return null
+        val scored = installed.map { app ->
+            val l = norm(app.label).replace(" ", "")
+            // How it sounds counts only for names with some consonants: "Waze" ("ws") would sound like anything short.
+            val ls = skeleton(l)
+            val qs = skeleton(qc)
+            val bySound = if (ls.length >= 3 && qs.length >= 3) editDistance(ls, qs) + 1 else Int.MAX_VALUE
+            val d = minOf(editDistance(l, qc), bySound)
+            Triple(app, d, maxOf(l.length, qc.length))
+        }.filter { (_, d, len) -> d <= maxOf(2, len / 3) }.sortedBy { it.second }
+        val best = scored.firstOrNull() ?: return null
+        // A tie between two different names is a guess, not a match.
+        if (scored.size > 1 && scored[1].second == best.second && scored[1].first.label != best.first.label) return null
+        return best.first
     }
 
     private fun pick(hits: List<Pair<AppEntry, String>>, how: String): AppMatch? = when {

@@ -5,6 +5,7 @@ import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -13,7 +14,9 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.util.Log
@@ -250,12 +253,35 @@ class FastActionExecutor(
         appCache?.let { if (now - it.first < APP_CACHE_MS) return it.second }
         val pm = app.packageManager
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val list = pm.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+        val main = pm.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
             .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name) }
             .distinctBy { it.packageName }
+        val list = main + otherProfileApps(main)
         appCache = now to list
         return list
     }
+
+    /**
+     * Apps of the phone's other profiles (work profile, Samsung Secure Folder or Dual Messenger), which the home screen
+     * shows but [PackageManager] does not list for this profile. Each is named the way Android badges it ("WhatsApp de
+     * trabajo"); one whose badged name is the same as a main app's is left out, so "abre WhatsApp" stays the main copy.
+     * Empty when Android doesn't share a profile with Jarvis.
+     */
+    private fun otherProfileApps(main: List<AppEntry>): List<AppEntry> = runCatching {
+        val launcherApps = app.getSystemService(LauncherApps::class.java) ?: return emptyList()
+        val users = app.getSystemService(UserManager::class.java) ?: return emptyList()
+        val me = Process.myUserHandle()
+        val mainLabels = main.map { it.label.lowercase() }.toSet()
+        launcherApps.profiles.filter { it != me }.flatMap { user ->
+            val serial = users.getSerialNumberForUser(user)
+            launcherApps.getActivityList(null, user).mapNotNull { info ->
+                val plain = info.label.toString()
+                val badged = app.packageManager.getUserBadgedLabel(plain, user).toString()
+                if (badged.lowercase() in mainLabels) null
+                else AppEntry(badged, info.componentName.packageName, info.componentName.className, serial)
+            }
+        }.distinctBy { it.packageName to it.userSerial }
+    }.getOrElse { e -> Log.w(TAG, "other profiles unavailable", e); emptyList() }
 
     private fun openApp(query: String, canAct: () -> Boolean, asker: ((String) -> String?)?): Result {
         val m = AppMatcher.match(query, installedApps()) { phrase -> runCatching { memory()?.appAlias(phrase) }.getOrNull() }
@@ -265,6 +291,15 @@ class FastActionExecutor(
                 return Result(true, false, "Which one: ${m.ambiguous.joinToString(" or ") { it.label }}? Please say the full name.")
             }
             m.notInstalled?.let { return Result(true, false, "${it.replaceFirstChar { c -> c.uppercase() }} isn't installed on this phone.") }
+            // Probably a mis-heard name: ask about the nearest app. A yes opens it and teaches the name; anything else
+            // leaves the request to the phone agent, as before (it may not be an app at all).
+            val guess = if (asker != null) AppMatcher.closest(query, installedApps()) else null
+            if (guess != null && SensitiveActions.isYes(asker!!("Did you mean ${guess.label}?"))) {
+                if (!canAct()) return Result(true, false, "Task stopped.")
+                // Taught names map to a package of the main profile, so another profile's copy isn't taught.
+                if (guess.userSerial == null) learnAlias(query, guess)
+                return launchApp(guess, "guess", canAct)
+            }
             return Result(false, false, "")
         }
         // A match that only "sounds like" the name is confirmed first. A yes teaches Jarvis the name for next time.
@@ -280,7 +315,12 @@ class FastActionExecutor(
     private fun launchApp(entry: AppEntry, how: String, canAct: () -> Boolean, requireForeground: Boolean = false): Result {
         val svc = a11y
         if (!canAct()) return Result(true, false, "Task stopped.")
-        val started = if (svc != null) svc.openPackage(entry.packageName, entry.activity) else startLaunchIntent(entry.packageName)
+        val started = when {
+            // Another profile's app is started through LauncherApps, the way the home screen starts it.
+            entry.userSerial != null -> startInProfile(entry)
+            svc != null -> svc.openPackage(entry.packageName, entry.activity)
+            else -> startLaunchIntent(entry.packageName)
+        }
         if (!started) return Result(true, false, "I couldn't open ${entry.label}.", entry, how)
         if (svc == null) {
             return Result(true, false, "I tried to open ${entry.label}. Turn on phone control in Jarvis so I can open apps reliably.", entry, how)
@@ -289,6 +329,13 @@ class FastActionExecutor(
         val msg = if (shown) "Opened ${entry.label}." else "I asked Android to open ${entry.label}, but I couldn't confirm it came to the front."
         return Result(true, shown || !requireForeground, msg, entry, how)
     }
+
+    private fun startInProfile(entry: AppEntry): Boolean = runCatching {
+        val user = app.getSystemService(UserManager::class.java).getUserForSerialNumber(entry.userSerial!!) ?: return false
+        val component = android.content.ComponentName(entry.packageName, entry.activity ?: return false)
+        app.getSystemService(LauncherApps::class.java).startMainActivity(component, user, null, null)
+        true
+    }.getOrElse { e -> Log.w(TAG, "could not start ${entry.packageName} in its profile", e); false }
 
     private fun startLaunchIntent(pkg: String): Boolean {
         val intent = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
