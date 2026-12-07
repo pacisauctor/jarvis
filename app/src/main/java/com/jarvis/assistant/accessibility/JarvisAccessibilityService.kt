@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.app.KeyguardManager
 import com.jarvis.assistant.apps.ScreenItem
 import com.jarvis.assistant.apps.YouTubeAction
+import com.jarvis.assistant.agent.LauncherIcon
 import com.jarvis.assistant.agent.SensitiveActions
 import com.jarvis.assistant.agent.VoiceConfirm
 import android.os.Build
@@ -142,11 +143,30 @@ class JarvisAccessibilityService : AccessibilityService() {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) "Tapped text field." else "Could not focus field."
         }
         if (!SensitiveActions.canNavigate(label, false) || !node.isClickable) {
+            launcherIcon(node, label, canAct)?.let { return it }
             if (confirm != null) openHandsFree(node, label, canAct)?.let { return it }
             confirmByVoice(node, label, canAct, confirm)?.let { return it }
             return waitForUserTap(node, label, canAct)
         }
         return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped control." else "Tap failed."
+    }
+
+    /** A tap on an app icon of the home screen opens that app ([LauncherIcon]); null when [node] isn't one. */
+    private fun launcherIcon(node: AccessibilityNodeInfo, label: String, canAct: () -> Boolean): String? {
+        val pm = packageManager
+        val home = runCatching {
+            pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName
+        }.getOrNull()
+        if (!LauncherIcon.isLauncher(node.packageName?.toString(), home)) return null
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
+            .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+            .distinctBy { it.second }
+        val app = LauncherIcon.appFor(label, apps) ?: run { lastTapRefusal = "home screen control that is not an app icon"; return null }
+        if (!canAct()) return "Task stopped."
+        val intent = pm.getLaunchIntentForPackage(app.second) ?: return null
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+        return "Opened ${app.first} (${app.second})."
     }
 
     /**
@@ -171,7 +191,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val pkg = target.packageName?.toString()
         VoiceConfirm.whyNotOpen(settings.voiceConfirm, settings.voiceConfirmApps, pkg, labels.filter { it.isNotBlank() }.joinToString(", "), isRow)?.let { why ->
             // For the diagnostics: the rule that refused and the control's kind, not its text.
-            lastTapRefusal = "$why · ${target.className?.toString()?.substringAfterLast('.')} in ${parentClass.substringAfterLast('.').ifEmpty { "?" }}" +
+            if (lastTapRefusal == null) lastTapRefusal = "$why · ${target.className?.toString()?.substringAfterLast('.')} in ${parentClass.substringAfterLast('.').ifEmpty { "?" }}" +
                 if (target.collectionItemInfo != null) " (list item)" else ""
             return null
         }

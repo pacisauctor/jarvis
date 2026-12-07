@@ -125,6 +125,13 @@ class PhoneAgent(
             "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
                 actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
+        // Jarvis's own screen is never shown to the model, so a task started from it would begin blind: go home first
+        // (the model did exactly that, after a failed look at the screen, costing two steps).
+        if (!takingOver && runCatching { a11y.rootInActiveWindow?.packageName?.toString() == a11y.packageName }.getOrDefault(false)) {
+            runCatching { a11y.pressKey("home") }
+            Thread.sleep(600)
+            host.debug("Jarvis was in front: pressed home before starting.")
+        }
         var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
@@ -192,6 +199,8 @@ class PhoneAgent(
                     val confirm = { question: String -> settleMs = 0; SensitiveActions.isYes(host.ask(question)) }
                     a11y.tap(a.getInt("element_id"), { !host.isCancelled }, confirm).also {
                         a11y.lastTapRefusal?.let { why -> host.debug("tap left to you: $why") }
+                        // A home-screen icon was opened as an app: give it the same time to load as open_app.
+                        if (it.startsWith("Opened ")) settleMs = 2500
                         if (it == "Tapped by you." || it == "Tapped after your spoken yes.") host.onIrreversible()
                     }
                 }
