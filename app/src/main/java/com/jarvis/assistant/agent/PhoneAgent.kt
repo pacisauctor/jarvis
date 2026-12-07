@@ -166,6 +166,8 @@ class PhoneAgent(
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 val output = execute(a11y, call)
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
+                // The person said no (or nothing clear): stop here, never let the model try another way to the same tap.
+                if (output.text == VoiceConfirm.DECLINED) return Outcome.Done(AgentResult(false, "Okay, I didn't do it."))
                 results += output
                 actionLog += call.name
             }
@@ -183,8 +185,12 @@ class PhoneAgent(
             var waitMs = 0L
             var image: ByteArray? = null
             val message = when (call.name) {
-                "tap" -> a11y.tap(a.getInt("element_id")) { !host.isCancelled }.also {
-                    if (it == "Tapped by you.") host.onIrreversible()
+                "tap" -> {
+                    // Hands-free: Jarvis itself asks (the question is not the model's) and the answer must be a clear yes.
+                    val confirm = { question: String -> settleMs = 0; SensitiveActions.isYes(host.ask(question)) }
+                    a11y.tap(a.getInt("element_id"), { !host.isCancelled }, confirm).also {
+                        if (it == "Tapped by you." || it == "Tapped after your spoken yes.") host.onIrreversible()
+                    }
                 }
                 "long_press", "tap_point", "swipe" -> SensitiveActions.MANUAL
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
@@ -226,7 +232,7 @@ class PhoneAgent(
                 Thread.sleep(settleMs)
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
-            if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
+            if (host.isCancelled || message == SensitiveActions.MANUAL || message == VoiceConfirm.DECLINED) return ToolOutput(call.id, message)
             val screen = observe(a11y)
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
@@ -245,6 +251,7 @@ class PhoneAgent(
         return buildString {
             append("Current date/time: $now.\n")
             if (settings.speechLanguage == "es") append(SPANISH_NOTE).append('\n')
+            if (settings.voiceConfirm) append(HANDS_FREE_NOTE).append('\n')
             if (notes.isNotEmpty()) append("User notes:\n$notes\n")
             if (memory.isNotEmpty()) append(memory).append('\n')
             append('\n')
@@ -275,6 +282,11 @@ class PhoneAgent(
 
     companion object {
         private const val TAG = "PhoneAgent"
+
+        /** Added to the request when hands-free confirmation is on. The person's yes is asked by Jarvis, not by the model. */
+        const val HANDS_FREE_NOTE = "Hands-free confirmation is on: the person may be driving. After preparing a message or call, " +
+            "tap its Send or Call button yourself; Jarvis asks the person out loud before the tap happens. " +
+            "Do not ask for that confirmation yourself and do not tell the person to tap."
 
         /** Added to the request (not the system prompt, which stays identical so it can be cached) when the user speaks Spanish. */
         const val SPANISH_NOTE = "The user speaks Spanish. Say everything you speak or write to them in Spanish: ask_user " +

@@ -252,4 +252,6 @@
     <string name="download_all_size">Descargar todo (%1$d MB)</string>
     <string name="phase_starting">Encendiendo</string>
     <string name="home_starting_status">Cargando los modelos de voz. Tarda unos segundos.</string>
+    <string name="voice_confirm">Manos libres: confirmar envíos y llamadas por voz</string>
+    <string name="voice_confirm_hint">En lugar de esperar tu toque, Jarvis pregunta en voz alta («¿Envío esto en WhatsApp: …?») y pulsa Enviar o Llamar tras un «sí» claro. Solo en las apps de abajo, y nunca para pagos, compras, borrados, publicaciones ni apps de banco. Cualquiera cerca del teléfono que diga «sí» puede confirmar.</string>
 </resources>

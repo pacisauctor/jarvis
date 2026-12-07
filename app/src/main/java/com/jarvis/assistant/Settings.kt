@@ -273,6 +273,16 @@ class Settings(context: Context) {
         get() = prefs.getString("spanish_voice", null)?.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }?.id ?: SPANISH_VOICES.first().id
         set(v) = prefs.edit().putString("spanish_voice", v).apply()
 
+    /** Hands-free: confirm Send and Call buttons out loud instead of tapping them ([com.jarvis.assistant.agent.VoiceConfirm]). Off by default. */
+    var voiceConfirm: Boolean
+        get() = prefs.getBoolean("voice_confirm", false)
+        set(v) = prefs.edit().putBoolean("voice_confirm", v).apply()
+
+    /** The apps where [voiceConfirm] applies. Defaults to every known messaging and calling app. */
+    var voiceConfirmApps: Set<String>
+        get() = prefs.getStringSet("voice_confirm_apps", null)?.toSet() ?: com.jarvis.assistant.agent.VoiceConfirm.APPS.keys
+        set(v) = prefs.edit().putStringSet("voice_confirm_apps", v.toSet()).apply()
+
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
         get() = prefs.getBoolean("confirm_sensitive", true)

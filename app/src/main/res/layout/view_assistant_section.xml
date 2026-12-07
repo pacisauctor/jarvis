@@ -112,6 +112,26 @@
                 tools:ignore="HardcodedText" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/voiceConfirmSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/voice_confirm"
+                android:textColor="@color/text" />
+
+            <TextView
+                android:id="@+id/voiceConfirmHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/voice_confirm_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/voiceConfirmApps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/shareMemorySwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

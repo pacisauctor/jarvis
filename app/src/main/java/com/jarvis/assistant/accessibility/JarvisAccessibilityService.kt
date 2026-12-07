@@ -9,6 +9,7 @@ import android.app.KeyguardManager
 import com.jarvis.assistant.apps.ScreenItem
 import com.jarvis.assistant.apps.YouTubeAction
 import com.jarvis.assistant.agent.SensitiveActions
+import com.jarvis.assistant.agent.VoiceConfirm
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -109,15 +110,41 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     // ---- Actions ----
 
-    fun tap(id: Int, canAct: () -> Boolean): String {
+    /**
+     * Taps element [id]. Controls that send, call or can't be identified wait for the person's own tap, unless [confirm]
+     * is given and hands-free confirmation applies ([VoiceConfirm]): then Jarvis asks out loud and taps after a yes.
+     */
+    fun tap(id: Int, canAct: () -> Boolean, confirm: ((String) -> Boolean)? = null): String {
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) "Tapped text field." else "Could not focus field."
         }
-        if (!SensitiveActions.canNavigate(label, false) || !node.isClickable) return waitForUserTap(node, label, canAct)
+        if (!SensitiveActions.canNavigate(label, false) || !node.isClickable) {
+            confirmByVoice(node, label, canAct, confirm)?.let { return it }
+            return waitForUserTap(node, label, canAct)
+        }
         return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped control." else "Tap failed."
+    }
+
+    /** The spoken-yes path of [tap], or null when it doesn't apply (then the person taps). */
+    private fun confirmByVoice(node: AccessibilityNodeInfo, label: String, canAct: () -> Boolean, confirm: ((String) -> Boolean)?): String? {
+        if (confirm == null) return null
+        val settings = Settings(this)
+        val pkg = node.packageName?.toString()
+        if (!VoiceConfirm.allowed(settings.voiceConfirm, settings.voiceConfirmApps, pkg, label)) return null
+        var target = node
+        while (!target.isClickable) target = target.parent ?: return null
+        // The draft is the text in the window's message box, read back so the person hears what is sent.
+        val draft = readScreen().elements.values.firstOrNull { it.isEditable && !it.text.isNullOrBlank() }?.text?.toString()
+        val windowBefore = node.windowId
+        if (!confirm(VoiceConfirm.question(pkg!!, label, draft))) return VoiceConfirm.DECLINED
+        if (!canAct()) return "Task stopped."
+        requireUnlocked()
+        // The screen must be the one the person agreed to: same window, button still there and enabled.
+        check(target.refresh() && target.isVisibleToUser && target.isEnabled && rootInActiveWindow?.windowId == windowBefore) { "The screen changed." }
+        return if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped after your spoken yes." else "Tap failed."
     }
 
     /** The person performs the final click. A matching event resumes observation exactly once. */
@@ -254,11 +281,11 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     /** Taps the visible element whose text or description is [text]. */
-    fun tapByText(text: String, canAct: () -> Boolean): String {
+    fun tapByText(text: String, canAct: () -> Boolean, confirm: ((String) -> Boolean)? = null): String {
         val seen = readScreen()
         val matches = seen.elements.filterValues { (it.text ?: it.contentDescription)?.toString().equals(text, ignoreCase = true) }
         val id = matches.keys.singleOrNull() ?: return "Choose the control on your phone."
-        return tap(id, canAct)
+        return tap(id, canAct, confirm)
     }
 
     companion object {

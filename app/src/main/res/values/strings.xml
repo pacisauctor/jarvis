@@ -252,4 +252,6 @@
     <string name="download_all_size">Download all (%1$d MB)</string>
     <string name="phase_starting">Starting</string>
     <string name="home_starting_status">Loading the voice models. This takes a few seconds.</string>
+    <string name="voice_confirm">Hands-free: confirm sends and calls by voice</string>
+    <string name="voice_confirm_hint">Instead of waiting for your tap, Jarvis asks out loud (\"Shall I send this in WhatsApp: …?\") and taps Send or Call after a clear yes. Only in the apps below, and never for payments, purchases, deletions, posts or banking apps. Anyone near the phone who says yes can confirm.</string>
 </resources>

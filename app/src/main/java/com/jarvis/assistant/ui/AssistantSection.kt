@@ -13,6 +13,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.jarvis.assistant.R
 import com.jarvis.assistant.SPANISH_VOICES
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.agent.VoiceConfirm
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
@@ -77,6 +78,26 @@ object AssistantSection {
             isChecked = settings.confirmSensitive
             setOnCheckedChangeListener { _, checked -> settings.confirmSensitive = checked }
         }
+        // Hands-free: confirm Send and Call by voice, in the apps chosen here (only installed messaging/calling apps are listed).
+        val handsFreeApps = view.findViewById<ChipGroup>(R.id.voiceConfirmApps)
+        val installed = VoiceConfirm.APPS.entries.filter { context.packageManager.getLaunchIntentForPackage(it.key) != null }
+        for ((pkg, name) in installed) {
+            handsFreeApps.addView(com.google.android.material.chip.Chip(context).apply {
+                text = name
+                isCheckable = true
+                isChecked = pkg in settings.voiceConfirmApps
+                setOnCheckedChangeListener { _, on ->
+                    settings.voiceConfirmApps = if (on) settings.voiceConfirmApps + pkg else settings.voiceConfirmApps - pkg
+                }
+            })
+        }
+        fun showHandsFree(on: Boolean) { handsFreeApps.visibility = if (on && installed.isNotEmpty()) View.VISIBLE else View.GONE }
+        view.findViewById<MaterialSwitch>(R.id.voiceConfirmSwitch).apply {
+            isChecked = settings.voiceConfirm
+            showHandsFree(isChecked)
+            setOnCheckedChangeListener { _, checked -> settings.voiceConfirm = checked; showHandsFree(checked) }
+        }
+
         view.findViewById<MaterialSwitch>(R.id.shareMemorySwitch).apply {
             isChecked = settings.shareMemoryWithCloud
             setOnCheckedChangeListener { _, checked -> settings.shareMemoryWithCloud = checked }

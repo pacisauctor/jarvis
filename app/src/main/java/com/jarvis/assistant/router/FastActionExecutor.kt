@@ -148,8 +148,9 @@ class FastActionExecutor(
         is FastCommand.CallContact -> callContact(cmd.name, canAct, asker)
         is FastCommand.PlayYouTube -> if (settings.aiMode == AiMode.OFFLINE) Result(true, false, "YouTube search requires an online mode.") else playYouTube(cmd.query, recordStep, canAct)
         is FastCommand.TapText -> withPhoneControl { svc ->
-            val msg = svc.tapByText(cmd.text, canAct)
-            Result(true, msg.startsWith("Tapped"), msg, irreversible = msg == "Tapped by you.")
+            val confirm = asker?.let { ask -> { question: String -> SensitiveActions.isYes(ask(question)) } }
+            val msg = svc.tapByText(cmd.text, canAct, confirm)
+            Result(true, msg.startsWith("Tapped"), msg, irreversible = msg == "Tapped by you." || msg == "Tapped after your spoken yes.")
         }
         is FastCommand.TypeText -> withPhoneControl { svc ->
             val msg = try { svc.typeText(null, cmd.text, false) } catch (e: IllegalStateException) { e.message ?: "No text field is focused." }

@@ -198,6 +198,11 @@ object Replies {
         "Typed text." to "Texto escrito.",
         "Scroll unavailable." to "No se puede desplazar.",
         "Choose the control on your phone." to "Elige el control en tu teléfono.",
+        // hands-free confirmation
+        "Tapped after your spoken yes." to "Lo toqué después de tu sí.",
+        "You didn't confirm, so I didn't tap it." to "No lo confirmaste, así que no lo toqué.",
+        "Okay, I didn't do it." to "De acuerdo, no lo hice.",
+        "Shall I send it in this app?" to "¿Lo envío en esta app?",
         // alarms, recorder, music, maps, reminders
         "Opening your alarms." to "Abriendo tus alarmas.",
         "I couldn't find a clock app." to "No encontré una app de reloj.",
@@ -240,6 +245,9 @@ object Replies {
         r("""Downloading the on-device model\.?…? ?(.*)""") { "Descargando el modelo integrado. ${it[1]}".trim() },
         // apps
         r("""Opening (.+)…""") { "Abriendo ${it[1]}…" },
+        r("""Shall I send this in (.+?): (.+)\?""") { "¿Envío esto en ${it[1]}: ${it[2]}?" },
+        r("""Shall I send it in (.+)\?""") { "¿Lo envío en ${it[1]}?" },
+        r("""Shall I call now in (.+)\?""") { "¿Llamo ahora en ${it[1]}?" },
         r("""Opened (.+?)(?: \(.+\))?\.""") { "Abrí ${it[1]}." },
         r("""I couldn't open (.+)\.""") { "No pude abrir ${it[1]}." },
         r("""I tried to open (.+)\. Turn on phone control in Jarvis so I can open apps reliably\.""") {

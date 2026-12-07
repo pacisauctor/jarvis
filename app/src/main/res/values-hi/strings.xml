@@ -252,4 +252,6 @@
     <string name="download_all_size">सब डाउनलोड करें (%1$d MB)</string>
     <string name="phase_starting">शुरू हो रहा है</string>
     <string name="home_starting_status">आवाज़ मॉडल लोड हो रहे हैं। इसमें कुछ सेकंड लगते हैं।</string>
+    <string name="voice_confirm">हैंड्स-फ़्री: भेजना और कॉल आवाज़ से पक्का करें</string>
+    <string name="voice_confirm_hint">आपके टैप का इंतज़ार करने के बजाय Jarvis ज़ोर से पूछता है और साफ़ \"हाँ\" के बाद भेजें या कॉल दबाता है। सिर्फ़ नीचे चुने ऐप में, और भुगतान, ख़रीद, हटाने, पोस्ट या बैंक ऐप के लिए कभी नहीं। फ़ोन के पास कोई भी \"हाँ\" कहकर पक्का कर सकता है।</string>
 </resources>
