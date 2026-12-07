@@ -19,6 +19,8 @@ import java.util.Locale
 interface AgentHost {
     fun status(text: String)
     fun recordStep(label: String) {}
+    /** A detail for the developer-mode diagnostics only (never shown or spoken). */
+    fun debug(text: String) {}
     /** Speak [question] and return what the person says back, or null if they didn't answer. */
     fun ask(question: String): String?
     val isCancelled: Boolean
@@ -238,6 +240,7 @@ class PhoneAgent(
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
             host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
+            host.debug("${call.name} error: ${e.javaClass.simpleName}: ${e.message}")
             Log.w(TAG, "tool ${call.name} failed", e)
             ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
         }

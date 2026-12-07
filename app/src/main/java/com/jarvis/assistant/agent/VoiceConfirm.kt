@@ -58,6 +58,33 @@ object VoiceConfirm {
         return enabled && pkg in apps && pkg in APPS && !PrivateScreens.isPrivateApp(pkg) && kindOf(label) != null
     }
 
+    /** Calling apps: a tap on a row of recent calls can dial straight away, so rows are never opened there. */
+    private val DIALERS = setOf("com.google.android.dialer", "com.samsung.android.dialer", "com.android.dialer")
+
+    private val PLAY = Regex(
+        """^\s*(play|pause|play voice message|reproducir|reproduce|pausar|pausa|reproducir mensaje de voz|reproducir audio|""" +
+            """escuchar|escuchar mensaje de voz)(?![\p{L}\p{N}])""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Hands-free taps that only move around a messaging app, done without asking: opening a chat from the list, and
+     * playing or pausing a voice message. Nothing is sent, so there is nothing to confirm, but the same switch and app
+     * choice apply. [label] is every label of the tapped control (its text and its row), [isListRow] says the control is
+     * an item of a list. Anything that reads like send, call, pay, delete or share still goes through [allowed].
+     */
+    fun canOpen(enabled: Boolean, apps: Set<String>, packageName: String?, label: String, isListRow: Boolean): Boolean {
+        val pkg = packageName ?: return false
+        if (!enabled || pkg !in apps || pkg !in APPS || pkg in DIALERS || PrivateScreens.isPrivateApp(pkg)) return false
+        val l = label.replace(Regex("\\s+"), " ").trim()
+        if (NEVER.containsMatchIn(l) || SensitiveActions.needsConfirmation(l) || kindOf(l) != null) return false
+        if (CALL_WORD.containsMatchIn(l)) return false
+        return PLAY.containsMatchIn(l) || (isListRow && l.isNotEmpty())
+    }
+
+    /** Call words anywhere in a label ("Juan, llamada perdida", "voice call"), which mark rows of the calls tab. */
+    private val CALL_WORD = Regex("""\b(call|calls|calling|dial|llamada|llamadas|llamar|videollamada)\b""", RegexOption.IGNORE_CASE)
+
     /**
      * The spoken question, in English (it is translated with the rest of Jarvis's sentences). The draft is read back
      * so the person hears what will be sent; it is cut to keep the question short.

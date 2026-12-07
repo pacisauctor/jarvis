@@ -137,10 +137,37 @@ class JarvisAccessibilityService : AccessibilityService() {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) "Tapped text field." else "Could not focus field."
         }
         if (!SensitiveActions.canNavigate(label, false) || !node.isClickable) {
+            if (confirm != null) openHandsFree(node, label, canAct)?.let { return it }
             confirmByVoice(node, label, canAct, confirm)?.let { return it }
             return waitForUserTap(node, label, canAct)
         }
         return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped control." else "Tap failed."
+    }
+
+    /**
+     * Hands-free: opening a chat from the list or playing a voice message in a chosen messaging app is tapped directly
+     * ([VoiceConfirm.canOpen]); returns null when that doesn't apply.
+     */
+    private fun openHandsFree(node: AccessibilityNodeInfo, label: String, canAct: () -> Boolean): String? {
+        val settings = Settings(this)
+        var target = node
+        while (!target.isClickable) target = target.parent ?: return null
+        // Every label of the row counts: a word like "llamada" or "pagar" anywhere in it leaves the tap to the person.
+        val labels = mutableListOf(label)
+        fun collect(n: AccessibilityNodeInfo, depth: Int) {
+            if (labels.size > 12) return
+            n.text?.toString()?.let { labels += it }
+            n.contentDescription?.toString()?.let { labels += it }
+            if (depth < 3) for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, depth + 1) }
+        }
+        collect(target, 0)
+        val parentClass = target.parent?.className?.toString().orEmpty()
+        val isRow = target.collectionItemInfo != null || "RecyclerView" in parentClass || "ListView" in parentClass
+        val pkg = target.packageName?.toString()
+        if (!VoiceConfirm.canOpen(settings.voiceConfirm, settings.voiceConfirmApps, pkg, labels.filter { it.isNotBlank() }.joinToString(", "), isRow)) return null
+        if (!canAct()) return "Task stopped."
+        requireUnlocked()
+        return if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped control." else "Tap failed."
     }
 
     /** The spoken-yes path of [tap], or null when it doesn't apply (then the person taps). */

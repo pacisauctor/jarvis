@@ -22,6 +22,29 @@ class VoiceConfirmTest {
         assertFalse(VoiceConfirm.allowed(true, apps, null, "Enviar"))
     }
 
+    @Test fun openingAChatAndPlayingAVoiceMessageNeedNoQuestion() {
+        assertTrue(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Familia, Ana: ya llegué, 19:40", isListRow = true))
+        assertTrue(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Reproducir", isListRow = false))
+        assertTrue(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Play voice message, 0:12", isListRow = false))
+    }
+
+    @Test fun rowsThatCallPayOrSendStayWithThePerson() {
+        // the same switch and app choice as voice confirmation
+        assertFalse(VoiceConfirm.canOpen(false, apps, "com.whatsapp", "Familia", isListRow = true))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "org.telegram.messenger", "Familia", isListRow = true))
+        // a dialer row can call straight away; a calls-tab row or a call button is never opened
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.samsung.android.dialer", "Mamá, ayer", isListRow = true))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Juan, llamada perdida, ayer", isListRow = true))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Videollamada", isListRow = false))
+        // anything that reads like money, sending or deleting
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Juan, te mando el pago", isListRow = true))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Enviar", isListRow = true))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Eliminar chat", isListRow = true))
+        // an ordinary button that isn't a list row or a play button
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Archivar", isListRow = false))
+        assertFalse(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "", isListRow = true))
+    }
+
     @Test fun neverForMoneyDeletingOrPosting() {
         for (label in listOf("Pagar", "Enviar pago", "Send money", "Comprar", "Eliminar", "Borrar chat", "Publicar", "Compartir",
             "Transferir", "Siguiente", "Continuar", "")) {

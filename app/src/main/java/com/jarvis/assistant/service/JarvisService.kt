@@ -1113,6 +1113,7 @@ class JarvisService : Service() {
     private fun hostFor(id: Int) = object : AgentHost {
         override val isCancelled get() = destroyed || locked || isStale(id)
         override fun recordStep(label: String) = history.step(id, label) // also reaches the diagnostics log
+        override fun debug(text: String) { if (settings.developerMode) diag.event(id, text) }
         override fun onIrreversible() {
             board.markIrreversible(id)
         }
