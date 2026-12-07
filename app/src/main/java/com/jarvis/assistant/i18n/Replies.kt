@@ -49,6 +49,17 @@ object Replies {
     /** "5 minutes" or "1 hour 30 minutes" with the units in Spanish. */
     private fun duration(text: String) = Regex("""[a-z]+""").replace(text) { UNITS[it.value] ?: it.value }
 
+    private val PAGES = mapOf(
+        "wifi" to "Wi-Fi", "bluetooth" to "Bluetooth", "battery" to "batería", "display" to "pantalla", "sound" to "sonido",
+        "location" to "ubicación", "airplane" to "modo avión", "hotspot" to "punto de acceso", "data" to "datos móviles",
+        "apps" to "aplicaciones", "storage" to "almacenamiento", "accessibility" to "accesibilidad",
+        "developer" to "opciones de desarrollador", "date" to "fecha y hora", "language" to "idioma",
+        "notification" to "notificaciones", "do not disturb" to "No molestar",
+    )
+
+    /** A settings page name ("Display", "Do not disturb") in Spanish. */
+    private fun page(name: String) = PAGES[name.lowercase()] ?: name
+
     /** A list of names joined with " or " in English. */
     private fun orList(text: String) = text.replace(" or ", " o ")
 
@@ -187,6 +198,17 @@ object Replies {
         "Typed text." to "Texto escrito.",
         "Scroll unavailable." to "No se puede desplazar.",
         "Choose the control on your phone." to "Elige el control en tu teléfono.",
+        // alarms, recorder, music, maps, reminders
+        "Opening your alarms." to "Abriendo tus alarmas.",
+        "I couldn't find a clock app." to "No encontré una app de reloj.",
+        "Opening the recorder." to "Abriendo la grabadora.",
+        "I couldn't find a voice recorder app." to "No encontré una app de grabadora de voz.",
+        "Spotify isn't installed on this phone." to "Spotify no está instalado en este teléfono.",
+        "I couldn't find a music app to play that." to "No encontré una app de música para reproducir eso.",
+        "I couldn't open a maps app." to "No pude abrir una app de mapas.",
+        "Starting directions to home." to "Abriendo la ruta a casa.",
+        "Starting directions to work." to "Abriendo la ruta al trabajo.",
+        "I couldn't open a calendar app." to "No pude abrir una app de calendario.",
         // teaching app names
         "Okay, I didn't save it." to "De acuerdo, no lo guardé.",
         "I can only save app names when I can ask you to confirm." to "Solo puedo guardar nombres de apps cuando puedo pedirte que lo confirmes.",
@@ -237,7 +259,13 @@ object Replies {
         r("""Could not press (.+)\.""") { "No pude pulsar ${it[1]}." },
         // search and YouTube
         r("""Searching (YouTube|Google) for (.+)\.""") { "Buscando ${it[2]} en ${it[1]}." },
+        r("""Playing (.+) on Spotify\.""") { "Reproduciendo ${it[1]} en Spotify." },
         r("""Playing (.+)\.""") { "Reproduciendo ${it[1]}." },
+        r("""Starting directions to (.+)\.""") { "Abriendo la ruta a ${it[1]}." },
+        r("""I'll remind you to (.+) in (\d+) minutes\.""") { "Te lo recordaré en ${it[2]} minutos: ${it[1]}." },
+        r("""I'll remind you to (.+) at (\d{1,2}:\d{2})\.""") { "Te lo recordaré a las ${it[2]}: ${it[1]}." },
+        r("""I opened a calendar reminder for (.+)\. Choose the time and save it\.""") { "Abrí un recordatorio en el calendario: ${it[1]}. Elige la hora y guárdalo." },
+        r("""(.+) isn't installed on this phone\.""") { "${it[1]} no está instalado en este teléfono." },
         r("""I opened (.+), but I can't confirm that it's playing\. It may be loading or showing an ad\.""") {
             "Abrí ${it[1]}, pero no puedo confirmar que se esté reproduciendo. Puede estar cargando o mostrando un anuncio."
         },
@@ -251,9 +279,9 @@ object Replies {
             "YouTube muestra resultados de ${it[1]}, pero no pude elegir un video yo mismo. Están en la pantalla."
         },
         // settings, alarms, timers
-        r("""Opening (.+) settings\.""") { "Abriendo los ajustes de ${it[1]}." },
+        r("""Opening (.+) settings\.""") { "Abriendo los ajustes de ${page(it[1])}." },
         r("""Android doesn't let apps switch (.+) directly, so I opened its settings\.""") {
-            "Android no deja que las apps cambien ${it[1]} directamente, así que abrí sus ajustes."
+            "Android no deja que las apps cambien ${page(it[1])} directamente, así que abrí sus ajustes."
         },
         r("""I've asked your clock app to set an alarm for (.+)\.""") { "Le pedí a tu app de reloj que ponga una alarma para las ${it[1]}." },
         r("""I've asked your clock app to start a (.+) timer\.""") { "Le pedí a tu app de reloj que inicie un temporizador de ${duration(it[1])}." },

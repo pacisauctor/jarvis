@@ -94,7 +94,12 @@ object MemoryIntentParser {
     private val ES_MEANS_A = Regex("""^["“']?(.+?)["”']? (?:significa|quiere decir|se refiere a|es otro nombre de) (?:la |el )?(?:app|aplicacion) (?:de )?["“']?(.+?)["”']?[.!]?$""")
     private val ES_MEANS_B = Regex("""^["“']?(.+?)["”']? (?:significa|quiere decir|se refiere a|es otro nombre de) (?:la |el )?["“']?(.+?)["”']? (?:app|aplicacion)[.!]?$""")
     private val ES_REMEMBER = Regex("""^(?:por favor )?(?:recuerda|recuerdame|acuerdate|toma nota|anota|ten en cuenta|no olvides|no te olvides)(?: que)?[,:]? (.+)$""")
-    private val ES_FORGET = Regex("""^(?:por favor )?(?:olvida|olvidate de|borra|elimina|quita)(?: el| la| los| las)?(?: recuerdo| recuerdos| nota| memoria)?(?: sobre| de| acerca de| que)? (.+)$""")
+    // "olvida …", or "borra/elimina/quita" only together with "recuerdo"/"nota"/"memoria": a bare "borra la alarma" is a
+    // phone command, not a request to forget a memory called "alarma".
+    private val ES_FORGET = Regex(
+        """^(?:por favor )?(?:olvida|olvidate de|olvidate|(?:borra|elimina|quita)(?: el| la| los| las| de tu)? (?:recuerdo|recuerdos|nota|notas|memoria))""" +
+            """(?: sobre| de| acerca de| que| lo de)? (.+)$""",
+    )
     private val ES_LIST = Regex(
         """^(?:que (?:recuerdas|sabes de mi|te acuerdas)|que recuerdas de mi|muestrame (?:mis |tus )?recuerdos|lista (?:de )?(?:mis )?recuerdos|que cosas recuerdas|que sabes sobre mi)[?.!]?$""",
     )

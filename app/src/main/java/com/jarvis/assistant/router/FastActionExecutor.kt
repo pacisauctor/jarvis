@@ -1,6 +1,7 @@
 package com.jarvis.assistant.router
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -166,6 +167,71 @@ class FastActionExecutor(
         is FastCommand.SetMode -> setMode(cmd.mode)
         is FastCommand.SetLanguage -> setLanguage(cmd.lang)
         is FastCommand.RuntimeControl -> runtimeControl(cmd.action)
+        is FastCommand.PlayMusic -> playMusic(cmd)
+        is FastCommand.Navigate -> navigate(cmd.destination)
+        is FastCommand.Remind -> remind(cmd)
+        FastCommand.ShowAlarms -> {
+            val ok = startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            Result(true, ok, if (ok) "Opening your alarms." else "I couldn't find a clock app.")
+        }
+        FastCommand.RecordAudio -> recordAudio(canAct)
+    }
+
+    // ---- Music, maps, reminders, recorder ----
+
+    private fun playMusic(cmd: FastCommand.PlayMusic): Result {
+        val spotify = "com.spotify.music"
+        val hasSpotify = installedApps().any { it.packageName == spotify }
+        if (cmd.app == "spotify" && !hasSpotify) return Result(true, false, "Spotify isn't installed on this phone.")
+        // Music apps that support voice search (Spotify, YouTube Music…) start playing what matches.
+        val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(SearchManager.QUERY, cmd.query)
+            .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+        if (cmd.app == "spotify" || (cmd.app == null && hasSpotify)) intent.setPackage(spotify)
+        val ok = startIntent(intent)
+        val where = if (intent.`package` == spotify) " on Spotify" else ""
+        return Result(true, ok, if (ok) "Playing ${cmd.query}$where." else "I couldn't find a music app to play that.")
+    }
+
+    private fun navigate(destination: String): Result {
+        val maps = "com.google.android.apps.maps"
+        val q = Uri.encode(destination)
+        val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage(maps)) ||
+            startIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q")))
+        val shown = when (destination) { "home" -> "home"; "work" -> "work"; else -> destination }
+        return Result(true, ok, if (ok) "Starting directions to $shown." else "I couldn't open a maps app.")
+    }
+
+    private fun remind(cmd: FastCommand.Remind): Result {
+        val label = cmd.text.take(60)
+        return when {
+            cmd.seconds != null -> {
+                val ok = startIntent(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, cmd.seconds)
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, label).putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                Result(true, ok, if (ok) "I'll remind you to $label in ${cmd.seconds / 60} minutes." else "I couldn't find a clock app to start the timer.")
+            }
+            cmd.hour != null -> {
+                val minute = cmd.minute ?: 0
+                val ok = startIntent(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, cmd.hour)
+                    .putExtra(AlarmClock.EXTRA_MINUTES, minute).putExtra(AlarmClock.EXTRA_MESSAGE, label)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                val clock = "%d:%02d".format(Locale.ROOT, cmd.hour, minute)
+                Result(true, ok, if (ok) "I'll remind you to $label at $clock." else "I couldn't find a clock app to set the alarm.")
+            }
+            else -> {
+                // No time given: a calendar draft with the text, for the person to pick the time and save.
+                val ok = startIntent(Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE, label))
+                Result(true, ok, if (ok) "I opened a calendar reminder for $label. Choose the time and save it." else "I couldn't open a calendar app.")
+            }
+        }
+    }
+
+    private fun recordAudio(canAct: () -> Boolean): Result {
+        val recorders = listOf("com.sec.android.app.voicenote", "com.google.android.apps.recorder", "com.android.soundrecorder")
+        installedApps().firstOrNull { it.packageName in recorders }?.let { return launchApp(it, "builtin", canAct) }
+        val ok = startIntent(Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+        return Result(true, ok, if (ok) "Opening the recorder." else "I couldn't find a voice recorder app.")
     }
 
     // ---- Apps ----
@@ -346,10 +412,11 @@ class FastActionExecutor(
             "date" -> AndroidSettings.ACTION_DATE_SETTINGS
             "language" -> AndroidSettings.ACTION_LOCALE_SETTINGS
             "notification" -> "android.settings.ALL_APPS_NOTIFICATION_SETTINGS"
+            "dnd" -> AndroidSettings.ACTION_ZEN_MODE_PRIORITY_SETTINGS
             else -> AndroidSettings.ACTION_SETTINGS
         }
         val ok = startIntent(Intent(action)) || startIntent(Intent(AndroidSettings.ACTION_SETTINGS))
-        val name = cmd.page.replaceFirstChar { it.uppercase() }
+        val name = when (cmd.page) { "dnd" -> "Do not disturb"; else -> cmd.page.replaceFirstChar { it.uppercase() } }
         return when {
             !ok -> Result(true, false, "I couldn't open settings.")
             cmd.toggleRequested -> Result(true, true, "Android doesn't let apps switch $name directly, so I opened its settings.")

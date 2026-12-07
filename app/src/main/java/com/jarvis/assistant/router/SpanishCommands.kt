@@ -123,6 +123,33 @@ object SpanishCommands {
         rule("""(?:muestrame|ensename|guiame|dime) (?:como|para) (?:cambiar|cambio|ajustar|ajusto|activar|configurar)(?: las| los)? notificaciones(?: de(?:l)?(?: la)?| para(?: la)?) (.+)""") { t, m ->
             "show me how to change notifications for ${t.g(m, 1).removePrefix("la ").removePrefix("el ").removeSuffix(" app")}"
         },
+        // phone settings Android only lets the person change: their page is opened
+        rule("""(?:(?:activa|activar|pon|poner|quita|quitar|desactiva|desactivar|usa|usar|cambia a|cambiar a) (?:el |la )?)?(?:modo|tema) (?:oscuro|noche|nocturno)""") { _, _ -> "show me how to use dark mode" },
+        { t -> if (t.words.size <= 6 && t.has("brillo")) "brightness settings" else null },
+        { t -> if (t.words.size <= 6 && t.f.contains("no molestar")) "dnd settings" else null },
+        { t -> if (t.words.size <= 7 && Regex("""ahorro de (?:bateria|energia)|ahorrar bateria|modo ahorro""").containsMatchIn(t.f)) "battery saver settings" else null },
+        { t -> if (t.words.size <= 6 && Regex("""\b(rota|rotar|gira|girar|rotacion|giro)\b""").containsMatchIn(t.f) && t.has("pantalla", "rotacion", "automatica", "giro")) "rotation settings" else null },
+        // closing an app: Android doesn't let one app close another, so Jarvis goes to the home screen
+        rule("""(?:cierra|cerrar|cierrame|sal de|salte de|salir de)(?: la| el| esta| este)? (?:app|aplicacion|todo|[a-z0-9]+(?: [a-z0-9]+)?)""") { t, _ ->
+            if (t.has("sesion", "cuenta", "puerta", "ventana")) null else "home"
+        },
+        // camera, recorder, clock
+        rule("""(?:toma|tomar|tomame|saca|sacar|haz|hazme|hacer) (?:una |la |un )?(?:foto|fotografia|selfie|video)(?: .*)?""") { _, _ -> "open camera" },
+        rule("""(?:graba|grabar|grabame|haz|crea) (?:un |una )?(?:audio|nota de voz|mensaje de voz|grabacion|voz)(?: .*)?|(?:abre|abrir) (?:la )?grabadora(?: de voz)?""") { _, _ -> "record audio" },
+        rule("""(?:(?:que|cuales) alarmas (?:tengo|hay)|(?:muestrame|ver|abre|revisa|ensename) (?:mis |las )?alarmas|(?:cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar|apaga|apagar|desactiva|desactivar) (?:la |las |mi |mis |esa |esta )?alarmas?)(?: .*)?""") { _, _ -> "show my alarms" },
+        rule("""(?:(?:inicia|iniciar|abre|abrir|pon|empieza) (?:el |un )?)?cronometro""") { _, _ -> "open clock" },
+        // directions and reminders
+        rule("""(?:llevame|llevarme|navega|navegar|vamos|como llego|como llegar|ruta|quiero ir|indicaciones para ir|dame la ruta)(?: hacia| hasta| para| a| al| a la)? (.+)""") { t, m ->
+            val dest = t.g(m, 1).removePrefix("la ").removePrefix("el ").removePrefix("mi ").trim()
+            when (fold(dest)) {
+                // Not "take me home": in English that already means the home screen.
+                "casa" -> "directions to home"
+                "trabajo", "oficina", "chamba" -> "directions to work"
+                "" -> null
+                else -> "directions to $dest"
+            }
+        },
+        { t -> remind(t) },
         // volume
         { t -> volume(t) },
         // flashlight
@@ -140,6 +167,18 @@ object SpanishCommands {
         rule("""(reproduce|reproducir|pon|poner|pone|toca|ver|mira|busca|buscar) (.+?) (?:en|por|desde|de) youtube""") { t, m ->
             val q = t.g(m, 2)
             if (m.groupValues[1].startsWith("busc")) "search for $q on youtube" else "play $q on youtube"
+        },
+        rule("""(?:pon|ponme|poner|reproduce|reproducir|reproduceme|toca|tocar|quiero escuchar|escuchar)(?: la cancion| las canciones de| canciones de| musica de| la musica de| el album| algo de)? (.+?) (?:en|por|desde) spotify""") { t, m ->
+            "play ${t.g(m, 1)} on spotify"
+        },
+        // any other "play <song>": handed to the music app; recordings and messages are left to the model, and a bare
+        // "reproduce música" stays a play button
+        rule("""(?:reproduce|reproducir|reproduceme|quiero escuchar|(?:pon|ponme|poner|toca) (?:la cancion|las canciones de|canciones de|musica de|la musica de|el album|algo de))(?: la cancion| las canciones de| canciones de| musica de| la musica de| el album| algo de)? (.+)""") { t, m ->
+            val q = t.g(m, 1)
+            val fq = fold(q).lowercase()
+            if (q.isEmpty() || fq in MUSIC || fq.split(' ').all { it in MUSIC || it in setOf("la", "el", "una", "un", "algo", "de") } ||
+                Regex("""\b(audio|audios|nota|notas|mensaje|mensajes|video|videos|grabacion)\b""").containsMatchIn(fq)) null
+            else "play song $q"
         },
         { t -> media(t) },
         // calls
@@ -174,7 +213,7 @@ object SpanishCommands {
             return if (f.contains("quita") || f.contains("activa") || (f.contains("sonido") && !f.contains("desactiva"))) "unmute" else "mute"
         }
         if (Regex("""desmutea|desmutear|desilencia|desilenciar""").containsMatchIn(f)) return "unmute"
-        if (Regex("""silencia|silenciar|silenciala|mutea|mutear|silencio|modo silencio""").matches(f) || f == "pon en silencio" || f == "ponlo en silencio") return "mute"
+        if (Regex("""(?:silencia|silenciar|silenciala|silencialo|mutea|mutear|silencio|modo silencio|pon en silencio|ponlo en silencio|ponme en silencio)(?: (?:el|la|mi|este) (?:telefono|celular|movil|cel|dispositivo|sonido))?""").matches(f)) return "mute"
         val mentions = t.has("volumen", "sonido", "audio")
         if (!mentions) {
             // "mas fuerte" / "mas bajo" on their own
@@ -206,7 +245,8 @@ object SpanishCommands {
         }
     }
 
-    private val MUSIC = setOf("musica", "cancion", "canciones", "tema", "temas", "audio", "pista", "rola", "rolas")
+    // Not "audio": "reproduce el audio de mamá" is a voice note, not the play button.
+    private val MUSIC = setOf("musica", "cancion", "canciones", "tema", "temas", "pista", "rola", "rolas")
     private fun media(t: Text): String? {
         if (t.words.size > 6) return null
         val music = t.hasAny(MUSIC)
@@ -237,6 +277,34 @@ object SpanishCommands {
         unit.startsWith("seg") -> "seconds"
         unit.startsWith("min") -> "minutes"
         else -> "hours"
+    }
+
+    private val REMIND = Regex(
+        """(?:recuerdame|recordarme|recuerdeme|(?:pon|ponme|crea|creame|haz|hazme|agrega) un recordatorio(?: de| para| que)?)(?: que| de)? (.+?)""" +
+            """(?: (en|dentro de|a las|a la|para las|para la) (.+))?""",
+    )
+
+    /** "recuérdame comprar leche [en 10 minutos | a las 5 de la tarde]" -> "remind me to … [in 10 minutes | at 5:00 pm]". */
+    private fun remind(t: Text): String? {
+        val m = REMIND.matchEntire(t.f) ?: return null
+        val what = t.g(m, 1)
+        if (what.isEmpty()) return null
+        val prep = m.groupValues[2]
+        val whenText = t.g(m, 3)
+        if (prep.isEmpty()) return "remind me to $what"
+        if (prep == "en" || prep == "dentro de") {
+            val parts = Regex("""$NUM (segundos?|minutos?|horas?)""").findAll(fold(whenText).lowercase()).mapNotNull { p ->
+                number(p.groupValues[1])?.let { "$it ${seconds(p.groupValues[2])}" }
+            }.toList()
+            val half = fold(whenText).contains("media hora")
+            return when {
+                parts.isNotEmpty() -> "remind me to $what in ${parts.joinToString(" ")}"
+                half -> "remind me to $what in 30 minutes"
+                else -> "remind me to $what $prep $whenText"
+            }
+        }
+        val clock = alarm(Text("alarma $prep ${fold(whenText).lowercase()}", "alarma $prep $whenText"))?.removePrefix("set an alarm for ")
+        return if (clock != null) "remind me to $what at $clock" else "remind me to $what $prep $whenText"
     }
 
     private fun timer(t: Text): String? {

@@ -55,7 +55,8 @@ object FastCommandRouter {
         "brightness" to "display", "sound" to "sound", "location" to "location", "gps" to "location", "airplane" to "airplane",
         "flight" to "airplane", "hotspot" to "hotspot", "mobile data" to "data", "data" to "data", "apps" to "apps",
         "storage" to "storage", "accessibility" to "accessibility", "developer" to "developer", "notification" to "notification",
-        "date" to "date", "language" to "language",
+        "date" to "date", "language" to "language", "dnd" to "dnd", "do not disturb" to "dnd", "rotation" to "display",
+        "auto rotate" to "display", "battery saver" to "battery",
     )
     private val TOGGLE_PAGES = setOf("wifi", "bluetooth", "airplane", "hotspot", "data", "location")
     private val TOGGLE_OK = setOf("turn", "switch", "on", "off", "enable", "disable", "the", "wifi", "wi", "fi", "bluetooth", "airplane", "flight", "mode", "hotspot", "mobile", "data", "location", "gps", "karo", "kar", "do", "chalu", "band", "shuru", "kholo")
@@ -75,6 +76,14 @@ object FastCommandRouter {
     private val SEARCH_B = Regex("""^(.+?) (?:search karo|search kar do|search kar|dhundo|dhoondo|khojo|google karo|google kar do)$""")
     private val SEARCH_SITE = Regex("""^(.+?) (?:on|in|par|pe|me|mein) (google|youtube)(?: search)?$""")
     private val IN_APP_WORDS = setOf("spotify", "amazon", "flipkart", "zomato", "swiggy", "instagram", "whatsapp", "telegram", "facebook", "twitter", "netflix", "hotstar", "gmail", "maps", "paytm", "phonepe", "uber", "ola")
+
+    private val MUSIC_APP = Regex("""^(?:play|listen to|put on) (.+?) (?:on|in) spotify$""")
+    private val MUSIC_SONG = Regex("""^(?:play|listen to) (?:the )?(?:song|songs|music by|album|songs by) (.+)$""")
+    private val NAVIGATE = Regex("""^(?:navigate to|take me to|directions to|get directions to|drive to|how do i get to|go to the address) (.+)$""")
+    private val TAKE_ME_HOME = Regex("""^(?:take me|navigate|drive|directions|get directions) (home|to work|to the office)$""")
+    private val REMIND = Regex("""^remind me (?:to |about |that )?(.+?)(?: (at|in) (.+))?$""")
+    private val SHOW_ALARMS = Regex("""^(?:show|open|list|check|what are|what) (?:me )?(?:my |the )?alarms(?: do i have)?$|^(?:cancel|delete|turn off|remove) (?:my |the )?alarms?$""")
+    private val RECORD_AUDIO = Regex("""^(?:record|start recording) (?:a |an )?(?:audio|voice memo|voice note|sound|voice recording)$|^open (?:the )?(?:voice )?recorder$""")
 
     private val TYPE_RAW = Regex("""^\W*(?:(?:hey|ok|okay)\s+jarvis\W*)?(?:please\s+)?type\s+(.+?)[\s.]*$""", RegexOption.IGNORE_CASE)
     private val TAP_A = Regex("""^(?:tap|click|press|touch|select|dabao|dabana)(?: on)?(?: the)? (.{1,30}?)(?: button| option| icon| tab)?$""")
@@ -108,6 +117,7 @@ object FastCommandRouter {
             ?: volume(t, words) ?: flashlight(words) ?: media(words)
             ?: query(t) ?: timerOrAlarm(t, words) ?: dial(t) ?: callContact(t)
             ?: settingsPage(t, words) ?: camera(t)
+            ?: alarmsAndRecorder(t) ?: navigate(t) ?: remind(t) ?: music(t)
             ?: playYouTube(t)
             ?: open(t)
             ?: search(t)
@@ -290,6 +300,39 @@ object FastCommandRouter {
     }
 
     private fun camera(t: String): FastCommand? = if (CAMERA.matches(t)) FastCommand.OpenCamera else null
+
+    private fun alarmsAndRecorder(t: String): FastCommand? = when {
+        SHOW_ALARMS.matches(t) -> FastCommand.ShowAlarms
+        RECORD_AUDIO.matches(t) -> FastCommand.RecordAudio
+        else -> null
+    }
+
+    private fun navigate(t: String): FastCommand? {
+        TAKE_ME_HOME.matchEntire(t)?.let { m -> return FastCommand.Navigate(if (m.groupValues[1] == "home") "home" else "work") }
+        val dest = NAVIGATE.matchEntire(t)?.groupValues?.get(1)?.trim()?.removePrefix("the ") ?: return null
+        if (dest.isEmpty() || dest.split(' ').size > 8) return null
+        return FastCommand.Navigate(when (dest) { "home", "my house", "my home" -> "home"; "work", "the office", "my work" -> "work"; else -> dest })
+    }
+
+    /** "remind me to call mum [in 10 minutes | at 5 pm]". Without a time the reminder becomes a calendar draft. */
+    private fun remind(t: String): FastCommand? {
+        val m = REMIND.matchEntire(t) ?: return null
+        val text = m.groupValues[1].trim()
+        if (text.isEmpty() || text.split(' ').size > 12) return null
+        val time = m.groupValues[3].trim()
+        if (time.isEmpty()) return FastCommand.Remind(text)
+        val seconds = if (m.groupValues[2] == "in") durationSeconds(time) else 0
+        if (seconds > 0) return FastCommand.Remind(text, seconds = seconds)
+        val alarm = if (m.groupValues[2] == "at") timerOrAlarm("alarm $time", listOf("alarm") + time.split(' ')) as? FastCommand.SetAlarm else null
+        // "remind me to look at the stars": not a time after all, so the whole sentence is the reminder.
+        return if (alarm != null) FastCommand.Remind(text, alarm.hour, alarm.minute) else FastCommand.Remind("$text ${m.groupValues[2]} $time")
+    }
+
+    private fun music(t: String): FastCommand? {
+        MUSIC_APP.matchEntire(t)?.let { m -> return m.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { FastCommand.PlayMusic(it, "spotify") } }
+        val q = MUSIC_SONG.matchEntire(t)?.groupValues?.get(1)?.trim() ?: return null
+        return if (q.isEmpty() || q.split(' ').size > 8) null else FastCommand.PlayMusic(q)
+    }
 
     private fun playYouTube(t: String): FastCommand? {
         val m = YT_A.matchEntire(t) ?: YT_B.matchEntire(t) ?: YT_C.matchEntire(t) ?: YT_D.matchEntire(t) ?: return null

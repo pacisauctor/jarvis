@@ -45,6 +45,24 @@ sealed interface FastCommand {
 
     /** "download the offline model" / "is the local model running". */
     data class RuntimeControl(val action: RuntimeAction) : FastCommand
+
+    /** "play Despacito", "play Bad Bunny on Spotify": a music search handed to the music app ([app] "spotify" or null for the phone's default). */
+    data class PlayMusic(val query: String, val app: String? = null) : FastCommand
+
+    /** "take me home", "directions to the airport": turn-by-turn directions in Maps. [destination] "home" and "work" are Maps' saved places. */
+    data class Navigate(val destination: String) : FastCommand
+
+    /**
+     * "remind me to buy milk [at 5 pm | in 10 minutes]": an alarm or timer with that text, or, with no time, a calendar
+     * draft the person completes and saves.
+     */
+    data class Remind(val text: String, val hour: Int? = null, val minute: Int? = null, val seconds: Int? = null) : FastCommand
+
+    /** "what alarms do I have", "cancel the alarm": opens the clock app's alarm list (apps can't delete alarms directly). */
+    data object ShowAlarms : FastCommand
+
+    /** "record audio": opens a voice recorder app. */
+    data object RecordAudio : FastCommand
 }
 
 /** Commands about Jarvis's own memory. Only ever created from what the user said, never from model or screen text. */
