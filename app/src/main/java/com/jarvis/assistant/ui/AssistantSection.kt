@@ -81,15 +81,15 @@ object AssistantSection {
         // Hands-free: confirm Send and Call by voice, in the apps chosen here (only installed messaging/calling apps are listed).
         val handsFreeApps = view.findViewById<ChipGroup>(R.id.voiceConfirmApps)
         val installed = VoiceConfirm.APPS.entries.filter { context.packageManager.getLaunchIntentForPackage(it.key) != null }
+        // Several can be chosen; a highlighted chip is an app where hands-free applies.
+        handsFreeApps.isSingleSelection = false
         for ((pkg, name) in installed) {
-            handsFreeApps.addView(com.google.android.material.chip.Chip(context).apply {
-                text = name
-                isCheckable = true
+            handsFreeApps.addChoice(name, pkg).apply {
                 isChecked = pkg in settings.voiceConfirmApps
                 setOnCheckedChangeListener { _, on ->
                     settings.voiceConfirmApps = if (on) settings.voiceConfirmApps + pkg else settings.voiceConfirmApps - pkg
                 }
-            })
+            }
         }
         fun showHandsFree(on: Boolean) { handsFreeApps.visibility = if (on && installed.isNotEmpty()) View.VISIBLE else View.GONE }
         view.findViewById<MaterialSwitch>(R.id.voiceConfirmSwitch).apply {
