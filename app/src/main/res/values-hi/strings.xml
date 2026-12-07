@@ -254,6 +254,9 @@
     <string name="home_starting_status">आवाज़ मॉडल लोड हो रहे हैं। इसमें कुछ सेकंड लगते हैं।</string>
     <string name="voice_confirm">हैंड्स-फ़्री: भेजना और कॉल आवाज़ से पक्का करें</string>
     <string name="voice_confirm_hint">आपके टैप का इंतज़ार करने के बजाय Jarvis ज़ोर से पूछता है और साफ़ \"हाँ\" के बाद भेजें या कॉल दबाता है। सिर्फ़ नीचे चुने ऐप में, और भुगतान, ख़रीद, हटाने, पोस्ट या बैंक ऐप के लिए कभी नहीं। फ़ोन के पास कोई भी \"हाँ\" कहकर पक्का कर सकता है।</string>
+    <string name="nav_app_label">नेविगेशन ऐप</string>
+    <string name="nav_app_auto">अपने आप</string>
+    <string name="nav_app_hint">\"take me home\" और \"directions to…\" के लिए। अपने आप: Waze इंस्टॉल हो तो Waze, वरना Google Maps। \"on Waze\" या \"on Maps\" कहने पर उस सफ़र के लिए वही ऐप; \"avoiding tolls\" टोल वाली सड़कें छोड़ता है।</string>
     <string name="developer_mode">डेवलपर मोड</string>
     <string name="developer_mode_hint">पिछले 20 काम के लिए Jarvis ने क्या सुना, हर अनुरोध कैसे समझा और हर कदम दर्ज करता है। इसे कॉपी करके समस्या की रिपोर्ट में चिपकाएँ। सिर्फ़ इस फ़ोन पर रहता है और ऐप बंद होने पर मिट जाता है; API कुंजी और स्क्रीन की सामग्री कभी शामिल नहीं होती, फ़ोन नंबर छिपे रहते हैं।</string>
     <string name="copy_diagnostics">डायग्नोस्टिक्स कॉपी करें</string>

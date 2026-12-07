@@ -129,7 +129,12 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Taps element [id]. Controls that send, call or can't be identified wait for the person's own tap, unless [confirm]
      * is given and hands-free confirmation applies ([VoiceConfirm]): then Jarvis asks out loud and taps after a yes.
      */
+    /** Why the last [tap] was left to the person under hands-free, for the diagnostics; null when it wasn't. */
+    @Volatile var lastTapRefusal: String? = null
+        private set
+
     fun tap(id: Int, canAct: () -> Boolean, confirm: ((String) -> Boolean)? = null): String {
+        lastTapRefusal = null
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
         if (!canAct()) return "Task stopped."
@@ -151,7 +156,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun openHandsFree(node: AccessibilityNodeInfo, label: String, canAct: () -> Boolean): String? {
         val settings = Settings(this)
         var target = node
-        while (!target.isClickable) target = target.parent ?: return null
+        while (!target.isClickable) target = target.parent ?: run { lastTapRefusal = "nothing clickable around the control"; return null }
         // Every label of the row counts: a word like "llamada" or "pagar" anywhere in it leaves the tap to the person.
         val labels = mutableListOf(label)
         fun collect(n: AccessibilityNodeInfo, depth: Int) {
@@ -164,7 +169,12 @@ class JarvisAccessibilityService : AccessibilityService() {
         val parentClass = target.parent?.className?.toString().orEmpty()
         val isRow = target.collectionItemInfo != null || "RecyclerView" in parentClass || "ListView" in parentClass
         val pkg = target.packageName?.toString()
-        if (!VoiceConfirm.canOpen(settings.voiceConfirm, settings.voiceConfirmApps, pkg, labels.filter { it.isNotBlank() }.joinToString(", "), isRow)) return null
+        VoiceConfirm.whyNotOpen(settings.voiceConfirm, settings.voiceConfirmApps, pkg, labels.filter { it.isNotBlank() }.joinToString(", "), isRow)?.let { why ->
+            // For the diagnostics: the rule that refused and the control's kind, not its text.
+            lastTapRefusal = "$why · ${target.className?.toString()?.substringAfterLast('.')} in ${parentClass.substringAfterLast('.').ifEmpty { "?" }}" +
+                if (target.collectionItemInfo != null) " (list item)" else ""
+            return null
+        }
         if (!canAct()) return "Task stopped."
         requireUnlocked()
         return if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped control." else "Tap failed."

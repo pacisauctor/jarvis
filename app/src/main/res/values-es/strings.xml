@@ -254,6 +254,9 @@
     <string name="home_starting_status">Cargando los modelos de voz. Tarda unos segundos.</string>
     <string name="voice_confirm">Manos libres: confirmar envíos y llamadas por voz</string>
     <string name="voice_confirm_hint">En lugar de esperar tu toque, Jarvis pregunta en voz alta («¿Envío esto en WhatsApp: …?») y pulsa Enviar o Llamar tras un «sí» claro. Solo en las apps de abajo, y nunca para pagos, compras, borrados, publicaciones ni apps de banco. Cualquiera cerca del teléfono que diga «sí» puede confirmar.</string>
+    <string name="nav_app_label">App de navegación</string>
+    <string name="nav_app_auto">Automática</string>
+    <string name="nav_app_hint">Para «llévame a casa» y «cómo llego a…». Automática usa Waze si está instalado y, si no, Google Maps. Decir «en Waze» o «en Maps» elige una para ese viaje, y «sin peajes» evita las carreteras de peaje.</string>
     <string name="developer_mode">Modo desarrollador</string>
     <string name="developer_mode_hint">Guarda lo que Jarvis oyó, cómo entendió cada petición y cada paso, de las últimas 20 tareas. Cópialo y pégalo al reportar un problema. Solo se guarda en este teléfono y se borra al cerrar la app; nunca incluye claves de API ni el contenido de la pantalla, y los números de teléfono salen ocultos.</string>
     <string name="copy_diagnostics">Copiar diagnóstico</string>

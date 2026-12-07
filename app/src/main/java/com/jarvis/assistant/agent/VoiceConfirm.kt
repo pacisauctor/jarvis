@@ -26,6 +26,8 @@ object VoiceConfirm {
         "org.thoughtcrime.securesms" to "Signal",
         "com.facebook.orca" to "Messenger",
         "com.Slack" to "Slack",
+        // Waze: not a messaging app, but driving is what hands-free is for (see [WAZE_TAPS]).
+        "com.waze" to "Waze",
         "com.google.android.dialer" to "Google Teléfono",
         "com.samsung.android.dialer" to "Samsung Teléfono",
         "com.android.dialer" to "Teléfono",
@@ -74,14 +76,43 @@ object VoiceConfirm {
      * choice apply. [label] is every label of the tapped control (its text and its row), [isListRow] says the control is
      * an item of a list. Anything that reads like send, call, pay, delete or share still goes through [allowed].
      */
-    fun canOpen(enabled: Boolean, apps: Set<String>, packageName: String?, label: String, isListRow: Boolean): Boolean {
-        val pkg = packageName ?: return false
-        if (!enabled || pkg !in apps || pkg !in APPS || pkg in DIALERS || PrivateScreens.isPrivateApp(pkg)) return false
+    fun canOpen(enabled: Boolean, apps: Set<String>, packageName: String?, label: String, isListRow: Boolean): Boolean =
+        whyNotOpen(enabled, apps, packageName, label, isListRow) == null
+
+    /**
+     * Why [canOpen] refuses, or null when it allows the tap. For the diagnostics: it names the rule and at most the one
+     * word that matched, never the rest of the screen's text.
+     */
+    fun whyNotOpen(enabled: Boolean, apps: Set<String>, packageName: String?, label: String, isListRow: Boolean): String? {
+        val pkg = packageName ?: return "no app"
+        if (!enabled) return "hands-free is off"
+        if (pkg !in APPS) return "app $pkg is not a hands-free app"
+        if (pkg !in apps) return "app $pkg is not chosen in Settings"
+        if (pkg in DIALERS) return "calling app"
+        if (PrivateScreens.isPrivateApp(pkg)) return "private app"
         val l = label.replace(Regex("\\s+"), " ").trim()
-        if (NEVER.containsMatchIn(l) || SensitiveActions.needsConfirmation(l) || kindOf(l) != null) return false
-        if (CALL_WORD.containsMatchIn(l)) return false
-        return PLAY.containsMatchIn(l) || (isListRow && l.isNotEmpty())
+        NEVER.find(l)?.let { return "blocked word \"${it.value}\"" }
+        if (SensitiveActions.needsConfirmation(l) || kindOf(l) != null) return "send or call button"
+        CALL_WORD.find(l)?.let { return "call word \"${it.value}\"" }
+        if (pkg == WAZE && WAZE_TAPS.containsMatchIn(l)) return null
+        if (PLAY.containsMatchIn(l)) return null
+        if (l.isEmpty()) return "control has no label"
+        return if (isListRow) null else "not a list row and not a play button"
     }
+
+    private const val WAZE = "com.waze"
+
+    /**
+     * Waze buttons tapped without asking while driving: starting or stopping the route, choosing a route, and picking a
+     * report and its kind (police, traffic, crash, hazard, closure). They only change the drive. The report's final
+     * "Enviar" is a send, so it is still asked out loud; "share" (sharing the arrival time) is never done hands-free.
+     */
+    private val WAZE_TAPS = Regex(
+        """^\s*(go|go now|start|leave now|routes|stop|report|police|traffic|jam|crash|accident|hazard|closure|later|""" +
+            """ir|ir ahora|vamos|iniciar|comenzar|salir ahora|rutas|detener|parar|reportar|informar|policia|policía|""" +
+            """trafico|tráfico|embotellamiento|congestion|congestión|choque|accidente|peligro|cierre|mas tarde|más tarde)(?![\p{L}\p{N}])""",
+        RegexOption.IGNORE_CASE,
+    )
 
     /** Call words anywhere in a label ("Juan, llamada perdida", "voice call"), which mark rows of the calls tab. */
     // "huddle" is Slack's voice call.

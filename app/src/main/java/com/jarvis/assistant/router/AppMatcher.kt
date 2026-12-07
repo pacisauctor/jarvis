@@ -29,6 +29,8 @@ object AppMatcher {
         listOf("chrome", "google chrome", "browser", "crome", "navegador") to listOf("com.android.chrome"),
         listOf("gmail", "mail", "email", "g mail", "correo", "correo electronico", "correo electrónico") to listOf("com.google.android.gm"),
         listOf("maps", "google maps", "map", "mapas", "google mapas") to listOf("com.google.android.apps.maps"),
+        // How a Spanish recognizer may write "Waze".
+        listOf("waze", "weis", "gueis", "güeis", "wase") to listOf("com.waze"),
         listOf("photos", "google photos", "fotos", "google fotos") to listOf("com.google.android.apps.photos"),
         listOf("gallery", "galeria", "galería") to listOf("com.coloros.gallery3d", "com.oplus.gallery", "com.google.android.apps.photos", "com.android.gallery3d"),
         listOf("camera", "camara", "cámara") to listOf("com.oplus.camera", "com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera"),

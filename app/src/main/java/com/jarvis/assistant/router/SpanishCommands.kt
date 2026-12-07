@@ -78,6 +78,37 @@ object SpanishCommands {
     /** The settings that can be switched on or off by voice; Android only lets the user flip them, so Jarvis opens their page. */
     private val TOGGLES = setOf("wifi", "bluetooth", "airplane", "hotspot", "mobile data", "location")
 
+    private const val DIRECTIONS_VERBS = "llevame|llevarme|navega|navegar|vamos|como llego|como llegar|ruta|quiero ir|indicaciones para ir|dame la ruta"
+
+    /** "Waze" and how the Spanish recognizer may write it, then Google Maps (accent-free). */
+    private const val NAV_APPS = "waze|weis|gueis|wase|google maps|maps|mapas|google mapas"
+    private fun navApp(word: String) = if (fold(word).lowercase().contains("map")) "maps" else "waze"
+    private val NAV_APP = Regex("""^(.+?) (?:en|con|por|usando|desde) (waze|weis|güeis|gueis|wase|google maps|maps|mapas|google mapas)$""", RegexOption.IGNORE_CASE)
+    private val NO_TOLLS = Regex("""^(.+?),? (?:sin|evitando|evita|no quiero) (?:pagar )?(?:los |las )?(?:peajes?|casetas?|cuotas?|autopistas de peaje)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * "directions to <place>[ on waze][ avoiding tolls]" from the words after "llévame a". [app] is the app named before
+     * the verb ("abre Waze y llévame..."); one named after the place ("... en Waze") also counts.
+     */
+    private fun directions(words: String, app: String?): String? {
+        var rest = words.trim()
+        var named = app
+        var tolls = false
+        repeat(2) {
+            NO_TOLLS.matchEntire(rest)?.let { tolls = true; rest = it.groupValues[1].trim() }
+            NAV_APP.matchEntire(rest)?.let { m -> named = navApp(m.groupValues[2]); rest = m.groupValues[1].trim() }
+        }
+        val dest = rest.removePrefix("la ").removePrefix("el ").removePrefix("mi ").trim()
+        val place = when (fold(dest).lowercase()) {
+            // Not "take me home": in English that already means the home screen.
+            "casa", "mi casa" -> "home"
+            "trabajo", "oficina", "chamba", "la oficina" -> "work"
+            "" -> return null
+            else -> dest
+        }
+        return "directions to $place" + (named?.let { " on $it" } ?: "") + (if (tolls) " avoiding tolls" else "")
+    }
+
     private fun pageIn(f: String): String? = PAGES.entries.firstOrNull { (k, _) -> " $f ".contains(" $k ") }?.value
 
     private fun scrollDirection(t: Text): String? {
@@ -139,16 +170,11 @@ object SpanishCommands {
         rule("""(?:(?:que|cuales) alarmas (?:tengo|hay)|(?:muestrame|ver|abre|revisa|ensename) (?:mis |las )?alarmas|(?:cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar|apaga|apagar|desactiva|desactivar) (?:la |las |mi |mis |esa |esta )?alarmas?)(?: .*)?""") { _, _ -> "show my alarms" },
         rule("""(?:(?:inicia|iniciar|abre|abrir|pon|empieza) (?:el |un )?)?cronometro""") { _, _ -> "open clock" },
         // directions and reminders
-        rule("""(?:llevame|llevarme|navega|navegar|vamos|como llego|como llegar|ruta|quiero ir|indicaciones para ir|dame la ruta)(?: hacia| hasta| para| a| al| a la)? (.+)""") { t, m ->
-            val dest = t.g(m, 1).removePrefix("la ").removePrefix("el ").removePrefix("mi ").trim()
-            when (fold(dest)) {
-                // Not "take me home": in English that already means the home screen.
-                "casa" -> "directions to home"
-                "trabajo", "oficina", "chamba" -> "directions to work"
-                "" -> null
-                else -> "directions to $dest"
-            }
+        // "abre Waze y llévame a casa", "con Waze llévame al aeropuerto"
+        rule("""(?:abre|abrir|abreme|usa|usar|usando|con|en|por) ($NAV_APPS) (?:y |e |para |luego )?($DIRECTIONS_VERBS)(?: hacia| hasta| para| a| al| a la)? (.+)""") { t, m ->
+            directions(t.g(m, 3), navApp(m.groupValues[1]))
         },
+        rule("""(?:$DIRECTIONS_VERBS)(?: hacia| hasta| para| a| al| a la)? (.+)""") { t, m -> directions(t.g(m, 1), null) },
         { t -> remind(t) },
         // volume
         { t -> volume(t) },

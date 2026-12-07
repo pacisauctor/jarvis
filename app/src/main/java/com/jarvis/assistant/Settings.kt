@@ -273,6 +273,11 @@ class Settings(context: Context) {
         get() = prefs.getString("spanish_voice", null)?.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }?.id ?: SPANISH_VOICES.first().id
         set(v) = prefs.edit().putString("spanish_voice", v).apply()
 
+    /** Which app gives directions: "auto" (Waze when it is installed, else Google Maps), "waze" or "maps". */
+    var navigationApp: String
+        get() = prefs.getString("nav_app", null)?.takeIf { it in com.jarvis.assistant.router.Navigation.SETTINGS } ?: "auto"
+        set(v) = prefs.edit().putString("nav_app", v).apply()
+
     /** Developer mode: record what each task heard, how it was routed and its steps, for "Copy diagnostics". Off by default. */
     var developerMode: Boolean
         get() = prefs.getBoolean("developer_mode", false)

@@ -307,11 +307,13 @@ object FastCommandRouter {
         else -> null
     }
 
-    private fun navigate(t: String): FastCommand? {
-        TAKE_ME_HOME.matchEntire(t)?.let { m -> return FastCommand.Navigate(if (m.groupValues[1] == "home") "home" else "work") }
+    private fun navigate(text: String): FastCommand? {
+        // "... on waze", "... avoiding tolls"
+        val (t, app, tolls) = Navigation.splitOptions(text)
+        TAKE_ME_HOME.matchEntire(t)?.let { m -> return FastCommand.Navigate(if (m.groupValues[1] == "home") "home" else "work", app, tolls) }
         val dest = NAVIGATE.matchEntire(t)?.groupValues?.get(1)?.trim()?.removePrefix("the ") ?: return null
         if (dest.isEmpty() || dest.split(' ').size > 8) return null
-        return FastCommand.Navigate(when (dest) { "home", "my house", "my home" -> "home"; "work", "the office", "my work" -> "work"; else -> dest })
+        return FastCommand.Navigate(when (dest) { "home", "my house", "my home" -> "home"; "work", "the office", "my work" -> "work"; else -> dest }, app, tolls)
     }
 
     /** "remind me to call mum [in 10 minutes | at 5 pm]". Without a time the reminder becomes a calendar draft. */

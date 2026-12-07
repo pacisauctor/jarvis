@@ -191,6 +191,7 @@ class PhoneAgent(
                     // Hands-free: Jarvis itself asks (the question is not the model's) and the answer must be a clear yes.
                     val confirm = { question: String -> settleMs = 0; SensitiveActions.isYes(host.ask(question)) }
                     a11y.tap(a.getInt("element_id"), { !host.isCancelled }, confirm).also {
+                        a11y.lastTapRefusal?.let { why -> host.debug("tap left to you: $why") }
                         if (it == "Tapped by you." || it == "Tapped after your spoken yes.") host.onIrreversible()
                     }
                 }

@@ -211,6 +211,7 @@ object Replies {
         "Spotify isn't installed on this phone." to "Spotify no está instalado en este teléfono.",
         "I couldn't find a music app to play that." to "No encontré una app de música para reproducir eso.",
         "I couldn't open a maps app." to "No pude abrir una app de mapas.",
+        "I couldn't open Waze." to "No pude abrir Waze.",
         "Starting directions to home." to "Abriendo la ruta a casa.",
         "Starting directions to work." to "Abriendo la ruta al trabajo.",
         "I couldn't open a calendar app." to "No pude abrir una app de calendario.",
@@ -269,6 +270,10 @@ object Replies {
         r("""Searching (YouTube|Google) for (.+)\.""") { "Buscando ${it[2]} en ${it[1]}." },
         r("""Playing (.+) on Spotify\.""") { "Reproduciendo ${it[1]} en Spotify." },
         r("""Playing (.+)\.""") { "Reproduciendo ${it[1]}." },
+        r("""Starting directions to (.+?) in (Waze|Google Maps)(, avoiding tolls)?\.""") {
+            val place = when (it[1]) { "home" -> "a casa"; "work" -> "al trabajo"; else -> "a ${it[1]}" }
+            "Abriendo la ruta $place en ${it[2]}${if (it[3].isNotEmpty()) ", sin peajes" else ""}."
+        },
         r("""Starting directions to (.+)\.""") { "Abriendo la ruta a ${it[1]}." },
         r("""I'll remind you to (.+) in (\d+) minutes\.""") { "Te lo recordaré en ${it[2]} minutos: ${it[1]}." },
         r("""I'll remind you to (.+) at (\d{1,2}:\d{2})\.""") { "Te lo recordaré a las ${it[2]}: ${it[1]}." },

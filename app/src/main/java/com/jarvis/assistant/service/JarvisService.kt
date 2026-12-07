@@ -1239,7 +1239,9 @@ class JarvisService : Service() {
                 """toca|tocar|pulsa|presiona|desplazate|busca|buscar|buscame|entra|ve a|comparte|compartir|copia|pega|silencia|""" +
                 """bloquea|desbloquea|captura|temporizador|alarma|recordatorio|volumen|brillo|whatsapp|mensaje|""" +
                 // choosing something on the screen
-                """dale|selecciona|seleccionar|elige|escoge|chat|conversacion|grupo|contacto)\b""",
+                """dale|selecciona|seleccionar|elige|escoge|chat|conversacion|grupo|contacto|""" +
+                // Waze: reports and routes
+                """waze|reporta|reportar|reportale|ruta|navega|navegar|llevame)\b""",
         )
         private const val TAG = "JarvisService"
         private const val CHANNEL = "jarvis"

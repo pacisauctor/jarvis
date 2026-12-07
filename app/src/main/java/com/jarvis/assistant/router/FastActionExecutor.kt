@@ -169,7 +169,7 @@ class FastActionExecutor(
         is FastCommand.SetLanguage -> setLanguage(cmd.lang)
         is FastCommand.RuntimeControl -> runtimeControl(cmd.action)
         is FastCommand.PlayMusic -> playMusic(cmd)
-        is FastCommand.Navigate -> navigate(cmd.destination)
+        is FastCommand.Navigate -> navigate(cmd)
         is FastCommand.Remind -> remind(cmd)
         FastCommand.ShowAlarms -> {
             val ok = startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
@@ -194,13 +194,20 @@ class FastActionExecutor(
         return Result(true, ok, if (ok) "Playing ${cmd.query}$where." else "I couldn't find a music app to play that.")
     }
 
-    private fun navigate(destination: String): Result {
-        val maps = "com.google.android.apps.maps"
-        val q = Uri.encode(destination)
-        val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage(maps)) ||
-            startIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q")))
-        val shown = when (destination) { "home" -> "home"; "work" -> "work"; else -> destination }
-        return Result(true, ok, if (ok) "Starting directions to $shown." else "I couldn't open a maps app.")
+    private fun navigate(cmd: FastCommand.Navigate): Result {
+        val installed = installedApps().map { it.packageName }.toSet()
+        val app = Navigation.choose(cmd.app, settings.navigationApp, Navigation.WAZE in installed, Navigation.MAPS in installed)
+            ?: return Result(true, false, "${if (cmd.app == "waze") "Waze" else "Google Maps"} isn't installed on this phone.")
+        val tolls = if (cmd.avoidTolls) ", avoiding tolls" else ""
+        if (app == "waze") {
+            val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(Navigation.wazeUrl(cmd.destination, cmd.avoidTolls))).setPackage(Navigation.WAZE))
+            return Result(true, ok, if (ok) "Starting directions to ${cmd.destination} in Waze$tolls." else "I couldn't open Waze.")
+        }
+        val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(Navigation.mapsUrl(cmd.destination, cmd.avoidTolls))).setPackage(Navigation.MAPS))
+        if (ok) return Result(true, true, "Starting directions to ${cmd.destination} in Google Maps$tolls.")
+        // No Google Maps: any maps app, without the toll choice.
+        val any = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(cmd.destination)}")))
+        return Result(true, any, if (any) "Starting directions to ${cmd.destination}." else "I couldn't open a maps app.")
     }
 
     private fun remind(cmd: FastCommand.Remind): Result {

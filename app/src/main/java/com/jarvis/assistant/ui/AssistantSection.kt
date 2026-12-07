@@ -75,6 +75,14 @@ object AssistantSection {
             spanishRows()
         }
 
+        // Which app gives directions.
+        val navChips = view.findViewById<ChipGroup>(R.id.navAppChips)
+        navChips.addChoice(context.getString(R.string.nav_app_auto), "auto")
+        navChips.addChoice("Waze", "waze")
+        navChips.addChoice("Google Maps", "maps")
+        navChips.select(settings.navigationApp)
+        navChips.setOnCheckedStateChangeListener { _, _ -> navChips.selectedTag?.let { settings.navigationApp = it } }
+
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
             isChecked = settings.confirmSensitive
             setOnCheckedChangeListener { _, checked -> settings.confirmSensitive = checked }

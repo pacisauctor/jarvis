@@ -49,8 +49,12 @@ sealed interface FastCommand {
     /** "play Despacito", "play Bad Bunny on Spotify": a music search handed to the music app ([app] "spotify" or null for the phone's default). */
     data class PlayMusic(val query: String, val app: String? = null) : FastCommand
 
-    /** "take me home", "directions to the airport": turn-by-turn directions in Maps. [destination] "home" and "work" are Maps' saved places. */
-    data class Navigate(val destination: String) : FastCommand
+    /**
+     * "take me home", "directions to the airport on waze": turn-by-turn directions. [destination] "home" and "work" are the
+     * app's saved places. [app] is "waze" or "maps" when the person named one, otherwise null (the app chosen in Settings).
+     * [avoidTolls]: "avoiding tolls" / "sin peajes".
+     */
+    data class Navigate(val destination: String, val app: String? = null, val avoidTolls: Boolean = false) : FastCommand
 
     /**
      * "remind me to buy milk [at 5 pm | in 10 minutes]": an alarm or timer with that text, or, with no time, a calendar
