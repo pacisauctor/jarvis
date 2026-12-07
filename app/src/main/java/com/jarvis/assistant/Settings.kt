@@ -273,6 +273,11 @@ class Settings(context: Context) {
         get() = prefs.getString("spanish_voice", null)?.let { id -> SPANISH_VOICES.firstOrNull { it.id == id } }?.id ?: SPANISH_VOICES.first().id
         set(v) = prefs.edit().putString("spanish_voice", v).apply()
 
+    /** Developer mode: record what each task heard, how it was routed and its steps, for "Copy diagnostics". Off by default. */
+    var developerMode: Boolean
+        get() = prefs.getBoolean("developer_mode", false)
+        set(v) = prefs.edit().putBoolean("developer_mode", v).apply()
+
     /** Hands-free: confirm Send and Call buttons out loud instead of tapping them ([com.jarvis.assistant.agent.VoiceConfirm]). Off by default. */
     var voiceConfirm: Boolean
         get() = prefs.getBoolean("voice_confirm", false)

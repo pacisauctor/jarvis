@@ -14,6 +14,7 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.SPANISH_VOICES
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.agent.VoiceConfirm
+import com.jarvis.assistant.tasks.DiagnosticsLog
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
@@ -111,6 +112,28 @@ object AssistantSection {
         }
         view.findViewById<MaterialButton>(R.id.memoriesButton).setOnClickListener {
             context.startActivity(Intent(context, MemoryActivity::class.java))
+        }
+
+        // Developer mode: record each task's diagnostics, and copy them as text to paste into a bug report.
+        val devButtons = view.findViewById<View>(R.id.developerButtons)
+        view.findViewById<MaterialSwitch>(R.id.developerSwitch).apply {
+            isChecked = settings.developerMode
+            devButtons.visibility = if (isChecked) View.VISIBLE else View.GONE
+            setOnCheckedChangeListener { _, checked ->
+                settings.developerMode = checked
+                if (!checked) DiagnosticsLog.shared.clear()
+                devButtons.visibility = if (checked) View.VISIBLE else View.GONE
+            }
+        }
+        view.findViewById<MaterialButton>(R.id.copyDiagnosticsButton).setOnClickListener {
+            val text = DiagnosticsLog.shared.report(Diagnostics.header(context, settings), count = 10)
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Jarvis diagnostics", text))
+            android.widget.Toast.makeText(context, R.string.diagnostics_copied, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        view.findViewById<MaterialButton>(R.id.clearDiagnosticsButton).setOnClickListener {
+            DiagnosticsLog.shared.clear()
+            android.widget.Toast.makeText(context, R.string.diagnostics_cleared, android.widget.Toast.LENGTH_SHORT).show()
         }
 
         view.findViewById<MaterialSwitch>(R.id.rememberTasksSwitch).apply {

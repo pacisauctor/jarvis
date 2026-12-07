@@ -19,7 +19,13 @@ class TaskHistory(context: Context) {
         }
     }
 
-    fun step(id: Int, label: String) = write {
+    fun step(id: Int, label: String) {
+        // Developer mode keeps every step, whether or not the task is saved in the history.
+        if (settings.developerMode) DiagnosticsLog.shared.event(id, label)
+        saveStep(id, label)
+    }
+
+    private fun saveStep(id: Int, label: String) = write {
         val row = rows[id] ?: return@write
         if (settings.rememberTasks) store.appendStep(row, label)
         else {

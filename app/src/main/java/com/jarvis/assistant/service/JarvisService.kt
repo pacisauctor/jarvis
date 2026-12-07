@@ -103,6 +103,7 @@ class JarvisService : Service() {
     private var pausedRoutine: RoutineRun? = null
     private val board = TaskBoard(now = { SystemClock.elapsedRealtime() })
     private val history by lazy { TaskHistory(this) }
+    private val diag get() = com.jarvis.assistant.tasks.DiagnosticsLog.shared
     private val idCounter = AtomicInteger(0)
 
     /** Only one task at a time may drive the screen. A task that replaces another waits briefly for it to let go. */
@@ -811,6 +812,23 @@ class JarvisService : Service() {
         }
         val id = idCounter.incrementAndGet()
         board.start(id, task, type)
+        if (settings.developerMode) {
+            // What the recognizer wrote before cleaning, if this task came from speech just now (not typed).
+            val raw = voice.lastRaw?.takeIf { SystemClock.elapsedRealtime() - voice.lastRawAt < 4_000 }
+            val recognizer = when {
+                raw != null -> "offline (${voice.recognizerLanguage})"
+                settings.speechLanguage == "hi" || !voice.canTranscribe -> "Google (${googleLanguage() ?: "default"}) or typed"
+                else -> "typed, or Google"
+            }
+            diag.start(id, task, raw, recognizer)
+            diag.route(id, when {
+                explicitRoutine || routine != null -> "routine"
+                memoryIntent != null -> "memory: ${memoryIntent::class.simpleName}"
+                fast != null -> "instant command: $fast"
+                type == TaskType.PHONE -> "phone agent (AI model controls the screen)"
+                else -> "chat (AI model, no phone control)"
+            } + " · type=$type" + (if (spoken != task) " · phrase correction applied" else ""))
+        }
         val keep = !routineRequest && !locked && settings.aiMode != AiMode.OFFLINE && memoryIntent == null && fast !is FastCommand.TypeText && fast !is FastCommand.Dial && fast !is FastCommand.CallContact
         if (keep) history.start(id, task, forContext = type != TaskType.INSTANT)
         if (type != TaskType.INSTANT) {
@@ -976,6 +994,7 @@ class JarvisService : Service() {
         if (destroyed || isStale(id)) return
         cancelAck()
         val tracked = board.get(id)
+        if (settings.developerMode) diag.finish(id, result0.success, result0.summary, via)
         board.finish(id, result0.success, result0.summary)
         if (!result0.success && via == "model") history.step(id, result0.summary)
         history.finish(id, if (result0.success) "Completed" else "Failed")
@@ -1086,7 +1105,7 @@ class JarvisService : Service() {
     /** Bridges the agent (worker thread) to the voice UI (main thread) for task [id]. */
     private fun hostFor(id: Int) = object : AgentHost {
         override val isCancelled get() = destroyed || locked || isStale(id)
-        override fun recordStep(label: String) = history.step(id, label)
+        override fun recordStep(label: String) = history.step(id, label) // also reaches the diagnostics log
         override fun onIrreversible() {
             board.markIrreversible(id)
         }
@@ -1095,11 +1114,17 @@ class JarvisService : Service() {
             if (isStale(id)) session.cancel()
         }
         override fun status(text: String) {
+            if (settings.developerMode) diag.event(id, "status: $text")
             main.post {
                 if (!destroyed && !isStale(id)) update(text)
             }
         }
         override fun ask(question: String): String? {
+            if (settings.developerMode) diag.event(id, "asked: $question")
+            return askAndWait(question).also { if (settings.developerMode) diag.event(id, "answer: ${it ?: "(none)"}") }
+        }
+
+        private fun askAndWait(question: String): String? {
             val latch = CountDownLatch(1)
             var answer: String? = null
             main.post {

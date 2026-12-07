@@ -336,8 +336,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         synchronized(lock) { command?.stream?.release(); command = null; capturing = false; afterWake.clear(); echoToStrip = null; capturedPhrase = "" }
     }
 
+    /** For developer mode: what the recognizer wrote for the last command, before the wake word and echo were removed. */
+    @Volatile var lastRaw: String? = null
+        private set
+    @Volatile var lastRawAt = 0L
+        private set
+
     private class CommandSession(val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
         val pending = ArrayList<FloatArray>()
+        var raw = ""
         var text = ""
         var samples = 0L
         var lastChangeAt = 0L
@@ -597,7 +604,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         session.stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(session.stream)) asr.decode(session.stream)
         session.samples += samples.size
-        val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
+        val raw = asr.getResult(session.stream).text
+        session.raw = raw
+        val text = clean(stripEcho(raw, session.echo), session.wakePhrase)
         if (text != session.text) {
             synchronized(lock) { session.text = text }
             session.lastChangeAt = session.samples
@@ -615,6 +624,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         if (!done) return
         synchronized(lock) { if (command === session) command = null }
         session.stream.release()
+        lastRaw = session.raw
+        lastRawAt = SystemClock.elapsedRealtime()
         val result = text.ifEmpty { null }
         main.post { session.onResult(result) }
     }
