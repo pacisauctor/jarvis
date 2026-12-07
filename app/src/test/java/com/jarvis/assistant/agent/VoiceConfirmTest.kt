@@ -28,6 +28,17 @@ class VoiceConfirmTest {
         assertTrue(VoiceConfirm.canOpen(true, apps, "com.whatsapp", "Play voice message, 0:12", isListRow = false))
     }
 
+    @Test fun slackWorksLikeTheOtherMessagingApps() {
+        val slack = setOf("com.Slack")
+        assertTrue(VoiceConfirm.allowed(true, slack, "com.Slack", "Enviar"))
+        assertTrue(VoiceConfirm.canOpen(true, slack, "com.Slack", "# general, 3 mensajes nuevos", isListRow = true))
+        assertTrue(VoiceConfirm.canOpen(true, slack, "com.Slack", "Reproducir", isListRow = false))
+        // a huddle is a call: never opened without the person
+        assertFalse(VoiceConfirm.canOpen(true, slack, "com.Slack", "Iniciar huddle", isListRow = false))
+        assertFalse(VoiceConfirm.canOpen(true, slack, "com.Slack", "# equipo, huddle en curso", isListRow = true))
+        assertEquals("Shall I send it in Slack?", VoiceConfirm.question("com.Slack", "Enviar", null))
+    }
+
     @Test fun rowsThatCallPayOrSendStayWithThePerson() {
         // the same switch and app choice as voice confirmation
         assertFalse(VoiceConfirm.canOpen(false, apps, "com.whatsapp", "Familia", isListRow = true))

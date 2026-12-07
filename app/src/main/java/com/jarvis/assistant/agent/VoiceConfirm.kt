@@ -25,6 +25,7 @@ object VoiceConfirm {
         "org.telegram.messenger" to "Telegram",
         "org.thoughtcrime.securesms" to "Signal",
         "com.facebook.orca" to "Messenger",
+        "com.Slack" to "Slack",
         "com.google.android.dialer" to "Google Teléfono",
         "com.samsung.android.dialer" to "Samsung Teléfono",
         "com.android.dialer" to "Teléfono",
@@ -83,7 +84,8 @@ object VoiceConfirm {
     }
 
     /** Call words anywhere in a label ("Juan, llamada perdida", "voice call"), which mark rows of the calls tab. */
-    private val CALL_WORD = Regex("""\b(call|calls|calling|dial|llamada|llamadas|llamar|videollamada)\b""", RegexOption.IGNORE_CASE)
+    // "huddle" is Slack's voice call.
+    private val CALL_WORD = Regex("""\b(call|calls|calling|dial|llamada|llamadas|llamar|videollamada|huddle|huddles)\b""", RegexOption.IGNORE_CASE)
 
     /**
      * The spoken question, in English (it is translated with the rest of Jarvis's sentences). The draft is read back
