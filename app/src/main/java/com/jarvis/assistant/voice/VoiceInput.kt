@@ -623,10 +623,24 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         }
         if (!done) return
         synchronized(lock) { if (command === session) command = null }
+        // The streaming model writes the last word only after it hears what follows it. Ending a short command early
+        // ("abre WhatsApp" after 0.8 s) left it as "abre WhatsA", so the tail is flushed with silence first.
+        var finalRaw = session.raw
+        var finalText = text
+        if (text.isNotEmpty()) runCatching {
+            session.stream.acceptWaveform(FloatArray(SAMPLE_RATE * TAIL_PADDING_MS / 1000), SAMPLE_RATE)
+            session.stream.inputFinished()
+            while (asr.isReady(session.stream)) asr.decode(session.stream)
+            val flushed = asr.getResult(session.stream).text
+            if (flushed.length >= finalRaw.length) {
+                finalRaw = flushed
+                finalText = clean(stripEcho(flushed, session.echo), session.wakePhrase).ifEmpty { text }
+            }
+        }
         session.stream.release()
-        lastRaw = session.raw
+        lastRaw = finalRaw
         lastRawAt = SystemClock.elapsedRealtime()
-        val result = text.ifEmpty { null }
+        val result = finalText.ifEmpty { null }
         main.post { session.onResult(result) }
     }
 
@@ -634,6 +648,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         private const val TAG = "VoiceInput"
         const val SAMPLE_RATE = 16000
         private const val END_OF_SPEECH_MS = 1300L
+        /** Silence fed after a command so the recognizer finishes its last word (about 0.8 s of audio, a few ms to decode). */
+        private const val TAIL_PADDING_MS = 800
         private const val MAX_READ_ERRORS = 10
         private const val ECHO_HOLD_MS = 1200L
         private const val SILENT_READS = 50          // 5 s of exact zeros = the microphone is blocked

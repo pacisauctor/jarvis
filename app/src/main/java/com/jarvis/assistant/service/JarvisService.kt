@@ -104,6 +104,9 @@ class JarvisService : Service() {
     private val board = TaskBoard(now = { SystemClock.elapsedRealtime() })
     private val history by lazy { TaskHistory(this) }
     private val diag get() = com.jarvis.assistant.tasks.DiagnosticsLog.shared
+
+    /** When the last task that used the phone started; follow-ups soon after it go to the phone agent. */
+    @Volatile private var lastPhoneTaskAt = 0L
     private val idCounter = AtomicInteger(0)
 
     /** Only one task at a time may drive the screen. A task that replaces another waits briefly for it to let go. */
@@ -797,8 +800,12 @@ class JarvisService : Service() {
             fast != null && locked && needsUnlock(fast) -> TaskType.PHONE
             fast != null -> typeOf(fast)
             isPhoneAction(task) -> TaskType.PHONE
+            // A follow-up right after using the phone ("de la segunda persona en el grupo", with WhatsApp open) is about
+            // what is on the screen: the phone agent can act on it, the conversation model cannot.
+            SystemClock.elapsedRealtime() - lastPhoneTaskAt < PHONE_FOLLOW_UP_MS && !isGeneralQuestion(task) -> TaskType.PHONE
             else -> TaskType.CHAT
         }
+        if (type == TaskType.PHONE) lastPhoneTaskAt = SystemClock.elapsedRealtime()
 
         // A new command replaces the task in front, except instant ones (volume, flashlight, time) that run alongside it.
         val decision = Interrupt.forNewTask(type, board.foreground())
@@ -1210,6 +1217,18 @@ class JarvisService : Service() {
 
     companion object {
         private const val UNLOCK_PROMPT = "Please unlock your phone to continue."
+        /** How long after a phone task a request without an action verb is still treated as part of it. */
+        private const val PHONE_FOLLOW_UP_MS = 90_000L
+
+        /** Questions and small talk that stay with the conversation model even right after a phone task. */
+        private val GENERAL_QUESTION = Regex(
+            """^(que|cual|cuales|como|cuando|donde|quien|quienes|por que|cuanto|cuanta|cuentame|explicame|dime un|dime una|""" +
+                """what|which|how|when|where|who|why|tell me a|explain)\b""",
+        )
+
+        /** True for "cuéntame un chiste", "qué opinas…", "why is the sky blue" (accents and case ignored). */
+        internal fun isGeneralQuestion(task: String): Boolean =
+            GENERAL_QUESTION.containsMatchIn(com.jarvis.assistant.router.SpanishCommands.fold(task.lowercase().trim().trimStart('¿', '¡')))
 
         /** Spanish verbs and words that ask for something to be done on the phone (accent-free, lower case). */
         internal val SPANISH_PHONE_ACTION = Regex(
@@ -1217,7 +1236,9 @@ class JarvisService : Service() {
                 """enviar|escribe|escribele|escribir|responde|respondele|contesta|contestale|pon|ponme|poner|reproduce|reproducir|""" +
                 """pausa|sube|subele|baja|bajale|activa|activar|desactiva|desactivar|enciende|encender|apaga|apagar|prende|""" +
                 """toca|tocar|pulsa|presiona|desplazate|busca|buscar|buscame|entra|ve a|comparte|compartir|copia|pega|silencia|""" +
-                """bloquea|desbloquea|captura|temporizador|alarma|recordatorio|volumen|brillo|whatsapp|mensaje)\b""",
+                """bloquea|desbloquea|captura|temporizador|alarma|recordatorio|volumen|brillo|whatsapp|mensaje|""" +
+                // choosing something on the screen
+                """dale|selecciona|seleccionar|elige|escoge|chat|conversacion|grupo|contacto)\b""",
         )
         private const val TAG = "JarvisService"
         private const val CHANNEL = "jarvis"

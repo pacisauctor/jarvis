@@ -64,4 +64,19 @@ class SpanishWakeWordTest {
             assertFalse(t, JarvisService.SPANISH_PHONE_ACTION.containsMatchIn(com.jarvis.assistant.router.SpanishCommands.fold(t.lowercase())))
         }
     }
+
+    @Test fun choosingSomethingOnScreenIsAPhoneRequest() {
+        for (t in listOf("de la segunda persona en el grupo", "selecciona el chat de Ana", "elige la conversación con mamá", "dale al contacto de Juan")) {
+            assertTrue(t, JarvisService.SPANISH_PHONE_ACTION.containsMatchIn(com.jarvis.assistant.router.SpanishCommands.fold(t.lowercase())))
+        }
+    }
+
+    @Test fun generalQuestionsStayInChatAfterAPhoneTask() {
+        for (t in listOf("cuéntame un chiste", "¿Qué opinas de la película?", "Cuál es la capital de Francia", "why is the sky blue")) {
+            assertTrue(t, JarvisService.isGeneralQuestion(t))
+        }
+        for (t in listOf("de la segunda persona en el grupo", "la de arriba", "a Juan", "the second one")) {
+            assertFalse(t, JarvisService.isGeneralQuestion(t))
+        }
+    }
 }

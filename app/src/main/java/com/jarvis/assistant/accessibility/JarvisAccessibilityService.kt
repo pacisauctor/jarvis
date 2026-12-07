@@ -1,5 +1,7 @@
 package com.jarvis.assistant.accessibility
 
+import com.jarvis.assistant.R
+import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -36,8 +38,20 @@ class JarvisAccessibilityService : AccessibilityService() {
     /** The task island shown at the top of the screen while Jarvis works. */
     val island by lazy { com.jarvis.assistant.ui.TaskIsland(this) }
 
+    /**
+     * The floating accessibility button (when the person assigns it to Jarvis): a tap makes Jarvis listen for a command,
+     * like saying "Hey Jarvis". Without this callback Android uses the button to switch phone control off and on.
+     */
+    private val buttonCallback = object : AccessibilityButtonController.AccessibilityButtonCallback() {
+        override fun onClicked(controller: AccessibilityButtonController) {
+            val started = runCatching { JarvisService.start(this@JarvisAccessibilityService, JarvisService.ACTION_LISTEN) }.getOrDefault(false)
+            if (!started) android.widget.Toast.makeText(this@JarvisAccessibilityService, R.string.needs_mic, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onServiceConnected() {
         instance = this
+        runCatching { accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback) }
         // An enabled accessibility service is a good moment to make sure the listener is running.
         if (Settings(this).wakeWordEnabled) runCatching { JarvisService.startIfSwitchedOn(this) }
     }
@@ -50,6 +64,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        runCatching { accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback) }
         runCatching { island.hide() }
         if (instance === this) instance = null
         super.onDestroy()
