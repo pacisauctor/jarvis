@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -27,7 +28,14 @@ class HomeFragment : Fragment() {
         _ui = FragmentHomeBinding.inflate(inflater, container, false)
         settings = Settings(requireContext())
         ui.powerButton.setOnClickListener {
-            if (JarvisService.running) JarvisService.stop(requireContext()) else startJarvis()
+            if (startingSince != 0L) return@setOnClickListener // already switching on
+            if (JarvisService.running) {
+                JarvisService.stop(requireContext())
+                startingSince = 0L
+            } else if (startJarvis()) {
+                startingSince = SystemClock.elapsedRealtime()
+                watchStart()
+            }
             ui.root.postDelayed({ if (_ui != null) refresh() }, 400)
         }
         ui.abortButton.setOnClickListener { if (JarvisService.running) startJarvis(JarvisService.ACTION_STOP_TASK) }
@@ -79,33 +87,60 @@ class HomeFragment : Fragment() {
         _ui = null
     }
 
+    /**
+     * When the person tapped "Turn on", until the service reports it is ready. In between, the service is starting and
+     * loading its voice models, which used to look exactly like "off".
+     */
+    private var startingSince = 0L
+
+    /** Keeps refreshing while Jarvis switches on; the service only reports once it is ready. */
+    private fun watchStart() {
+        ui.root.postDelayed(object : Runnable {
+            override fun run() {
+                if (_ui == null || startingSince == 0L) return
+                refresh()
+                if (startingSince != 0L) ui.root.postDelayed(this, 250)
+            }
+        }, 250)
+    }
+
     private fun refresh() {
         val ctx = requireContext()
         ui.wakeExample.text = getString(R.string.wake_example, settings.wakePromptPhrase)
         val running = JarvisService.running
         val phase = if (running) JarvisService.phase else Phase.OFF
-        ui.reactor.mode = when (phase) {
-            Phase.OFF -> ArcReactorView.Mode.OFF
-            Phase.IDLE -> ArcReactorView.Mode.IDLE
-            Phase.LISTENING -> ArcReactorView.Mode.LISTENING
-            Phase.WORKING -> ArcReactorView.Mode.WORKING
+        // Starting: tapped and not ready yet (gives up after 30 s, for example if Android refused to start it).
+        if (startingSince != 0L && (phase != Phase.OFF || SystemClock.elapsedRealtime() - startingSince > START_TIMEOUT_MS)) startingSince = 0L
+        val starting = startingSince != 0L
+        ui.reactor.mode = when {
+            starting -> ArcReactorView.Mode.STARTING
+            phase == Phase.OFF -> ArcReactorView.Mode.OFF
+            phase == Phase.IDLE -> ArcReactorView.Mode.IDLE
+            phase == Phase.LISTENING -> ArcReactorView.Mode.LISTENING
+            else -> ArcReactorView.Mode.WORKING
         }
-        ui.statusLabel.text = when (phase) {
+        ui.statusLabel.text = if (starting) getString(R.string.phase_starting) else when (phase) {
             Phase.OFF -> getString(R.string.phase_off)
             Phase.IDLE -> getString(R.string.phase_ready)
             Phase.LISTENING -> getString(R.string.phase_listening)
             Phase.WORKING -> getString(R.string.phase_working)
         }
-        ui.statusText.text = if (running) JarvisService.status else getString(R.string.home_off_status)
+        ui.statusText.text = when {
+            starting -> getString(R.string.home_starting_status)
+            running -> JarvisService.status
+            else -> getString(R.string.home_off_status)
+        }
         val last = JarvisService.lastResult
         ui.lastResult.visibility = if (last != null && phase != Phase.WORKING) View.VISIBLE else View.GONE
         ui.lastResult.text = getString(R.string.last_task, last)
         ui.abortButton.visibility = if (phase == Phase.WORKING) View.VISIBLE else View.GONE
 
-        ui.powerButton.text = getString(if (running) R.string.turn_off else R.string.turn_on)
+        val on = running || starting
+        ui.powerButton.text = getString(when { starting -> R.string.phase_starting; running -> R.string.turn_off; else -> R.string.turn_on })
+        ui.powerButton.isEnabled = !starting
         // Primary button when off; quiet outlined button when on.
-        ui.powerButton.backgroundTintList = ColorStateList.valueOf(ctx.color(if (running) R.color.surface_high else R.color.accent))
-        val fg = ctx.color(if (running) R.color.text else R.color.on_accent)
+        ui.powerButton.backgroundTintList = ColorStateList.valueOf(ctx.color(if (on) R.color.surface_high else R.color.accent))
+        val fg = ctx.color(if (on) R.color.text else R.color.on_accent)
         ui.powerButton.setTextColor(fg)
         ui.powerButton.iconTint = ColorStateList.valueOf(fg)
 
@@ -118,6 +153,10 @@ class HomeFragment : Fragment() {
             (if (primary == null) listOf(getString(R.string.setup_needs_model)) else emptyList())
         ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
+    }
+
+    private companion object {
+        const val START_TIMEOUT_MS = 30_000L
     }
 
     private fun runTypedCommand() {

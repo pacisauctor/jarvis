@@ -250,4 +250,6 @@
     <string name="ob_lang_es">Español</string>
     <string name="ob_dl_body_es">Tres descargas que funcionan por completo en tu teléfono: el detector de \"Hey Jarvis\", el reconocimiento de voz en español para tus órdenes y una voz natural en español. Usa Wi-Fi si puedes. Puedes seguir mientras se descargan.</string>
     <string name="download_all_size">Descargar todo (%1$d MB)</string>
+    <string name="phase_starting">Encendiendo</string>
+    <string name="home_starting_status">Cargando los modelos de voz. Tarda unos segundos.</string>
 </resources>

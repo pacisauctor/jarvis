@@ -250,4 +250,6 @@
     <string name="ob_lang_es">Español</string>
     <string name="ob_dl_body_es">तीन डाउनलोड जो पूरी तरह आपके फ़ोन पर चलते हैं: \"Hey Jarvis\" सुनने वाला, आपके आदेशों के लिए स्पेनिश आवाज़ पहचान, और एक प्राकृतिक स्पेनिश आवाज़। हो सके तो Wi-Fi इस्तेमाल करें। डाउनलोड होते समय आप आगे बढ़ सकते हैं।</string>
     <string name="download_all_size">सब डाउनलोड करें (%1$d MB)</string>
+    <string name="phase_starting">शुरू हो रहा है</string>
+    <string name="home_starting_status">आवाज़ मॉडल लोड हो रहे हैं। इसमें कुछ सेकंड लगते हैं।</string>
 </resources>

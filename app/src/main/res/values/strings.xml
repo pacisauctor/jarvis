@@ -250,4 +250,6 @@
     <string name="ob_lang_es">Español</string>
     <string name="ob_dl_body_es">Three downloads that run entirely on your phone: the \"Hey Jarvis\" listener, Spanish speech recognition for your commands, and a natural Spanish voice. Use Wi-Fi if you can. You can carry on while they download.</string>
     <string name="download_all_size">Download all (%1$d MB)</string>
+    <string name="phase_starting">Starting</string>
+    <string name="home_starting_status">Loading the voice models. This takes a few seconds.</string>
 </resources>
